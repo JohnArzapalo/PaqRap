@@ -12,7 +12,7 @@ Ninguna planifica desde cero: parten del plan vigente y del estado real de cada 
 - **En el experimento**, ambas replanifican cada 60 min (Sa), y además ante un evento (una avería o un bloqueo).
 - **En la solución integrada** (visualizador), Búsqueda Tabú planifica por **bloques de 1 h simulada, cada uno 30 min antes de que empiece**, y lee los pedidos por partes, solo hasta el bloque siguiente. Ante una avería, un pedido urgente o un bloqueo en el camino, **corta el bloque y replanifica al instante** (Ta = 2 s, con el reloj en pausa).
 
-**Algoritmo elegido: Búsqueda Tabú** (etapa 30, `Resultados/LEEME.md`). Los datos oficiales del profesor están en `juego_de_datos/`; los de `datos/` son SINTÉTICOS y no sirven para el informe.
+**Algoritmo elegido: Búsqueda Tabú** (etapa 30, `Resultados/LEEME.md`). La solución entregada **no trae datos**: las ventas, los bloqueos y el mantenimiento se cargan en **Carga de archivos** (indicación del profesor). En el repositorio, `juego_de_datos/` guarda los datos del experimento y `datos/` los SINTÉTICOS.
 
 ---
 
@@ -24,7 +24,7 @@ El **Planificador** (Java) y el **Visualizador** (web) funcionan como un solo se
 scripts/iniciar_servidor.sh        # Linux o macOS (Windows: scripts\iniciar_servidor.bat)
 ```
 
-Después, abrir **http://localhost:8080/**, o la IP del servidor desde otro dispositivo. Cada escenario solo pide la fecha y la hora de inicio; la flota, el ritmo y el semáforo están en **Parámetros**, y los archivos de otras fechas se cargan en **Carga de archivos** (etapa 38).
+Después, abrir **http://localhost:8080/**, o la IP del servidor desde otro dispositivo. Cada escenario solo pide la fecha y la hora de inicio; la flota, el ritmo y el semáforo están en **Parámetros**, y las ventas, los bloqueos y el mantenimiento se cargan en **Carga de archivos** antes de iniciar (varios archivos a la vez; el mes sale del nombre). Flota por defecto: 28 autos, 52 motos y 64 bicicletas. El dispositivo que inicia una corrida es su **operador** (registra pedidos y averías, y la finaliza); los demás son **espectadores** (ven y filtran).
 
 - Diagrama de la interacción entre Planificador y Visualizador, y contrato de la API: [docs/diseno/diagrama_integracion.md](docs/diseno/diagrama_integracion.md)
 - Diagramas A22 (consumo de datos por bloques) y A23 (varios navegadores): [docs/diseno/diagramas_PaqRap.pdf](docs/diseno/diagramas_PaqRap.pdf)
@@ -116,8 +116,8 @@ Todos los parámetros (velocidades, Sa, Ta, holgura, reglas de bloqueo, etc.) es
 src/main/java/pe/edu/pucp/gamesoft/paqrap/   código fuente (Java 21)
 src/test/java/...                            pruebas JUnit 5
 config/parametros.properties                 parámetros del modelo
-datos/                                       ventas y bloqueos (SINTÉTICOS)
-juego_de_datos/                              ventas, bloqueos y mantenimiento OFICIALES del profesor
+datos/                                       ventas y bloqueos SINTÉTICOS (solo en el repositorio)
+juego_de_datos/                              datos del experimento (solo en el repositorio; no va en el entregable)
 analisis/                                    análisis estadístico y de potencia (Python)
 docs/                                        documentación
 Resultados/                                  resultados oficiales del experimento (ver LEEME.md)

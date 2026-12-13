@@ -8,7 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 35 (Tarea 6; A11, B13, G09): operación día a día completa. La carga masiva respeta la fecha y hora de
+ * Operación día a día completa. La carga masiva respeta la fecha y hora de
  * cada línea, y al cerrar las operaciones el reporte trae la última planificación estable completa.
  */
 class DiaADiaTest {
@@ -98,7 +98,7 @@ class DiaADiaTest {
     }
 
     /** El reporte de cierre trae la última planificación estable: el plan vigente al cierre, con cada parada de
-     *  cada unidad, su carga, su hora estimada de llegada y el regreso al almacén (G08 a G10). */
+     *  cada unidad, su carga, su hora estimada de llegada y el regreso al almacén. */
     @Test
     void elReporteTraeLaUltimaPlanificacionEstable() {
         Simulador.Config c = SimuladorTest.config(60);

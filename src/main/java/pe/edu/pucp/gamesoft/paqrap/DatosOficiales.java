@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Datos oficiales del profesor para una corrida del visualizador (Etapa 32):
+ * Datos oficiales del profesor para una corrida del visualizador:
  * pedidos, bloqueos y mantenimientos de VARIOS meses seguidos, para que una
  * corrida pueda cruzar el fin de mes (la simulación hasta el colapso dura
  * hasta 30 días y la operación día a día no tiene fin fijo).
@@ -20,8 +20,8 @@ import java.util.List;
  * los números de línea se repiten entre archivos.
  *
  * Carpetas configurables en config/parametros.properties (web.*).
- * Etapa 35: las corridas del visualizador ya no cargan aquí los pedidos (los lee LectorVentasIncremental).
- * Etapa 38 (SI-37): si se cargó un archivo desde el visualizador (ArchivosCargados), se usa ese en lugar del oficial.
+ * Las corridas del visualizador ya no cargan aquí los pedidos (los lee LectorVentasIncremental).
+ * Si se cargó un archivo desde el visualizador (ArchivosCargados), se usa ese en lugar del oficial.
  */
 final class DatosOficiales {
 
@@ -57,6 +57,13 @@ final class DatosOficiales {
         return Files.exists(cargado) ? cargado : Paths.get(ARCHIVO_MANTENIMIENTO);
     }
 
+    /** Falla con un mensaje claro si el mes no tiene archivo de ventas (ni cargado ni oficial). */
+    static void exigirVentas(YearMonth mes) {
+        if (!Files.exists(archivoVentas(mes)))
+            throw new IllegalArgumentException("No hay ventas de " + mes + ". Cárgalas en «Carga de archivos» (ventas."
+                    + String.format("%04d%02d", mes.getYear(), mes.getMonthValue()) + ".txt).");
+    }
+
     /** Archivo oficial de ventas del mes (formato del profesor: ventas.202609.txt). */
     static Path ventasOficiales(YearMonth mes) {
         return Paths.get(CARPETA_VENTAS, String.format("ventas.%04d%02d.txt", mes.getYear(), mes.getMonthValue()));
@@ -78,20 +85,29 @@ final class DatosOficiales {
     }
 
     /**
-     * Con conPedidos = false solo carga bloqueos y mantenimientos (Etapa 35, A22): las corridas del visualizador
+     * Con conPedidos = false solo carga bloqueos y mantenimientos: las corridas del visualizador
      * leen los pedidos por partes con LectorVentasIncremental. Los bloqueos y mantenimientos son datos conocidos
-     * de antemano que el planificador necesita hacia adelante (SI-23), y son pocos (unas 560 líneas por mes).
+     * de antemano que el planificador necesita hacia adelante, y son pocos (unas 560 líneas por mes).
      */
     static DatosOficiales cargar(YearMonth primero, double desdeMin, double horizonteMin, boolean conPedidos) throws IOException {
-        if (!Files.exists(archivoVentas(primero)))
-            throw new IllegalArgumentException("No hay datos de ventas para " + primero + " (" + archivoVentas(primero) + ")");
+        return cargar(primero, desdeMin, horizonteMin, conPedidos, true);
+    }
+
+    /**
+     * Con exigirVentas = false (operación día a día) no hace falta el archivo de ventas: se recorren los meses
+     * del horizonte y se cargan los bloqueos y el mantenimiento que haya.
+     */
+    static DatosOficiales cargar(YearMonth primero, double desdeMin, double horizonteMin, boolean conPedidos,
+                                 boolean exigirVentas) throws IOException {
+        if (exigirVentas) exigirVentas(primero);
         DatosOficiales d = new DatosOficiales();
         double finMin = desdeMin + horizonteMin;
         double offsetMin = 0;
-        for (YearMonth mes = primero; offsetMin < finMin && Files.exists(archivoVentas(mes)); mes = mes.plusMonths(1)) {
+        for (YearMonth mes = primero; offsetMin < finMin && (!exigirVentas || Files.exists(archivoVentas(mes)));
+             mes = mes.plusMonths(1)) {
             double offsetH = offsetMin / 60.0;
             String prefijo = mes.equals(primero) ? "" : String.format("%04d%02d/", mes.getYear(), mes.getMonthValue());
-            if (conPedidos) for (Pedido p : LectorPedidos.leerAbsoluto(archivoVentas(mes).toString())) {
+            if (conPedidos && Files.exists(archivoVentas(mes))) for (Pedido p : LectorPedidos.leerAbsoluto(archivoVentas(mes).toString())) {
                 p.horaRegistro += offsetH;
                 if (p.horaRegistro * 60 < desdeMin) continue;
                 p.id = prefijo + p.id;

@@ -278,12 +278,12 @@
     <div>
       <h1>PaqRap: varios navegadores sobre una misma simulación</h1>
       <p class="criterio"><b>Criterio A23.</b> ¿Cómo interactúan varios navegadores durante la simulación del periodo?</p>
-      <p class="mensaje">La simulación vive en el <b>servidor</b>, no en el navegador. Cualquier cantidad de dispositivos puede mirarla a la vez y entrar cuando quiera. Cada uno consulta el estado <b>cada segundo</b> y navega por su cuenta (zoom, selección, filtros, orden) sin cambiar lo que ven los demás. Solo el rol <b>Control</b> envía acciones (iniciar, avería…); todos ven el resultado en la siguiente consulta.</p>
+      <p class="mensaje">La simulación vive en el <b>servidor</b>, no en el navegador. Cualquier cantidad de dispositivos puede mirarla a la vez y entrar cuando quiera. Cada uno consulta el estado <b>cada segundo</b> y navega por su cuenta (zoom, selección, filtros, orden) sin cambiar lo que ven los demás. Solo el <b>operador</b> (el dispositivo que inició la corrida) envía acciones (avería, pedidos, finalizar…); todos ven el resultado en la siguiente consulta.</p>
     </div>
     <div class="leyenda">
       <div class="tit">Leyenda</div>
       <div><span class="linea" style="border-color:var(--gris)"></span>Consultas GET (todos los dispositivos)</div>
-      <div><span class="linea" style="border-color:var(--morado)"></span>Acciones POST (solo el rol Control)</div>
+      <div><span class="linea" style="border-color:var(--morado)"></span>Acciones POST (solo el operador)</div>
       <div><span class="chip" style="background:var(--azul)"></span>Planificador: Búsqueda Tabú</div>
       <div><span class="chip" style="background:var(--verde)"></span>Corridas (una por escenario)</div>
       <div><span class="chip" style="background:var(--gris)"></span>Datos (archivos planos)</div>
@@ -308,7 +308,7 @@
     <g fill="none" stroke="#1c222b" stroke-width="2"><rect x="22" y="52" width="46" height="32" rx="2"/><line x1="45" y1="84" x2="45" y2="94"/><line x1="33" y1="95" x2="57" y2="95"/></g>
     <text x="78" y="64" font-size="14" font-weight="bold" fill="#1c222b">PC del operador</text>
     <rect x="78" y="74" width="98" height="22" rx="11" fill="#7239a8"/>
-    <text x="127" y="90" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">rol Control</text>
+    <text x="127" y="90" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">operador</text>
     <text x="78" y="113" font-size="13" fill="#48505b">y envía acciones</text>
 
     <!-- Celular o tablet -->
@@ -316,7 +316,7 @@
     <g fill="none" stroke="#1c222b" stroke-width="2"><rect x="33" y="146" width="24" height="42" rx="4"/><line x1="41" y1="182" x2="49" y2="182"/></g>
     <text x="78" y="162" font-size="14" font-weight="bold" fill="#1c222b">Celular o tablet</text>
     <rect x="78" y="172" width="112" height="22" rx="11" fill="#6b7280"/>
-    <text x="134" y="188" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">rol Observador</text>
+    <text x="134" y="188" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">espectador</text>
     <text x="78" y="211" font-size="13" fill="#48505b">solo consulta</text>
 
     <!-- Proyector del aula -->
@@ -324,7 +324,7 @@
     <g fill="none" stroke="#1c222b" stroke-width="2"><rect x="20" y="256" width="40" height="22" rx="4"/><circle cx="50" cy="267" r="6"/><line x1="26" y1="278" x2="24" y2="286"/><line x1="54" y1="278" x2="56" y2="286"/></g>
     <text x="78" y="260" font-size="14" font-weight="bold" fill="#1c222b">Proyector del aula</text>
     <rect x="78" y="270" width="112" height="22" rx="11" fill="#6b7280"/>
-    <text x="134" y="286" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">rol Observador</text>
+    <text x="134" y="286" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle">espectador</text>
     <text x="78" y="309" font-size="13" fill="#48505b">solo consulta</text>
 
     <!-- ===== Columna central: internet y nginx ===== -->
@@ -435,14 +435,14 @@
     <text x="48" y="384" font-size="13" fill="#1c222b"><tspan class="mono">GET estado</tspan> cada 1 s, <tspan class="mono">eventos</tspan>, <tspan class="mono">bloques</tspan> (al cambiar el plan) e</text>
     <text x="48" y="399" font-size="13" fill="#1c222b"><tspan class="mono">historial</tspan> (a pedido): la misma respuesta para todos</text>
     <line x1="12" y1="417" x2="40" y2="417" stroke="#7239a8" stroke-width="2.8" marker-end="url(#mFin)"/>
-    <text x="48" y="421" font-size="13" fill="#7239a8"><tspan font-weight="bold">solo Control:</tspan> POST iniciar · finalizar · avería · velocidad · pedidos</text>
+    <text x="48" y="421" font-size="13" fill="#7239a8"><tspan font-weight="bold">solo el operador:</tspan> POST iniciar · finalizar · avería · velocidad · pedidos</text>
   </svg>
 
   <div class="fila" style="align-items:stretch">
     <div style="flex:2.15; display:flex; flex-direction:column; gap:1.2mm">
       <div style="font-size:10.5pt; font-weight:bold">Secuencia de ejemplo</div>
       <div class="secuencia">
-        <div class="paso control"><span class="n">1</span>La PC (Control) inicia SIM_5D: <span class="mono">POST /api/corridas/SIM_5D</span>.</div>
+        <div class="paso control"><span class="n">1</span>La PC inicia SIM_5D y queda como operador: <span class="mono">POST /api/corridas/SIM_5D</span>.</div>
         <div class="paso"><span class="n">2</span>El celular entra después y ve la misma corrida en su estado actual.</div>
         <div class="paso"><span class="n">3</span>Cada segundo, ambos hacen <span class="mono">GET …/estado</span> y reciben la misma instantánea. Cada uno hace zoom, filtra u ordena <b>sin afectar al otro</b>.</div>
         <div class="paso control"><span class="n">4</span>La PC registra una avería: <span class="mono">POST …/averias</span>. El servidor replanifica al instante (reloj en pausa).</div>
@@ -454,7 +454,7 @@
       <p><b>Consulta cada 1 s en lugar de WebSocket:</b> más simple y funciona detrás de cualquier proxy. La instantánea es completa: quien entra tarde lo ve todo en el siguiente segundo.</p>
       <p><b>El navegador reproduce las trayectorias del bloque</b>, nodo a nodo con las horas del plan: sin saltos.</p>
       <p><b>Un hilo por escenario:</b> los tres escenarios pueden correr a la vez.</p>
-      <p><b>El rol se elige en el navegador, sin contraseña:</b> evita que el proyector o el celular inicien o finalicen corridas por error.</p>
+      <p><b>El rol lo asigna el servidor:</b> el dispositivo que inicia una corrida recibe una clave y es su <b>operador</b>; sin esa clave, las acciones responden 403 y el dispositivo es <b>espectador</b> (ve y filtra).</p>
     </div>
   </div>
 

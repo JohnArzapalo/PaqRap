@@ -18,7 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Etapa 25: situaciones por réplica (diseño pareado) en el experimento de simulación. */
+/** Situaciones por réplica (diseño pareado) en el experimento de simulación. */
 class ExperimentoSimulacionTest {
 
     @TempDir
@@ -94,7 +94,7 @@ class ExperimentoSimulacionTest {
         assertNotEquals(s.get("TABU 1"), s.get("TABU 2"));
     }
 
-    /** Etapa 28: cada corrida recibe su propio MapaVial (las cachés no son seguras entre hilos),
+    /** Cada corrida recibe su propio MapaVial (las cachés no son seguras entre hilos),
      *  con los mismos bloqueos y las mismas distancias que el mapa base. */
     @Test
     void cadaCorridaTieneSuPropioMapaConLosMismosBloqueos() throws IOException {
@@ -120,7 +120,7 @@ class ExperimentoSimulacionTest {
                 "01d02h00m-01d06h00m:40,40,45,40\n", StandardCharsets.UTF_8);
     }
 
-    /** Etapa 28, ventanas reales: cada réplica es un tramo real de 5 días de un mes (inicio 1, 6, 11,
+    /** Ventanas reales: cada réplica es un tramo real de 5 días de un mes (inicio 1, 6, 11,
      *  16, 21 o 26), el mismo para TABU y AG, y las réplicas son tramos distintos. */
     @Test
     void ventanasRealesSonTramosDeCincoDiasComunesAAmbosAlgoritmos() throws IOException {
@@ -165,7 +165,7 @@ class ExperimentoSimulacionTest {
         assertEquals(3, semillas.values().stream().distinct().count());
     }
 
-    /** Etapa 28: las ventanas terminan antes del último pedido del mes (en los datos del profesor los
+    /** Las ventanas terminan antes del último pedido del mes (en los datos del profesor los
      *  5 000 pedidos de un mes cubren cada vez menos días) y --meses NOMBRE=rango define un nivel por
      *  grupo de meses. Mes A: 30 días con pedidos -> inicios 1, 6, 11, 16, 21 (26 no cabe, el último
      *  pedido es el día 30 a las 16:00). Mes B: 12 días -> inicios 1 y 6. */
@@ -205,7 +205,7 @@ class ExperimentoSimulacionTest {
         assertEquals(2 * (5 + 2), lineas.size() - 1);   // ambos algoritmos en cada ventana
     }
 
-    /** Etapa 28: el archivo oficial de mantenimiento trae dos meses; se usan solo los del mes simulado. */
+    /** El archivo oficial de mantenimiento trae dos meses; se usan solo los del mes simulado. */
     @Test
     void mantenimientoSoloDelMesSimulado() throws IOException {
         Path mant = carpeta.resolve("mant.preventivo.09.10.txt");

@@ -17,7 +17,7 @@ import java.util.Random;
  *    PROVISIONALES: verificar contra el ISA §4.2.
  *  - Inserción: si hay entregas sin asignar, el primer candidato de cada
  *    iteración es una Inserción en la mejor posición factible.
- *  - Reparto (Etapa 31, SI-28): las unidades entregan productos, no pedidos.
+ *  - Reparto: las unidades entregan productos, no pedidos.
  *    Divide una entrega entre dos unidades o une dos partes del mismo pedido.
  *    Con reparto, la Inserción también reparte: si el pedido no cabe entero a
  *    tiempo, una unidad lleva n productos y el resto queda para otra.
@@ -32,7 +32,7 @@ import java.util.Random;
  * la misma semilla da exactamente la misma solución). Una "evaluación" es
  * una llamada a Compartido.evaluarSolucion sobre una solución completa.
  *
- * Sin estado estático (Etapa 24): cada ejecución usa su propio objeto
+ * Sin estado estático: cada ejecución usa su propio objeto
  * (new BusquedaTabu(semilla)), con su generador aleatorio y sus contadores.
  * Así varias simulaciones pueden correr en paralelo sin pisarse. Los
  * parámetros (candidatos y pesos) son constantes leídas una vez del archivo.
@@ -46,15 +46,15 @@ class BusquedaTabu {
     static final double PESO_INTERCAMBIO = Parametros.decimal("tabu.peso_intercambio", 0.35);
     static final double PESO_2OPT = Parametros.decimal("tabu.peso_2opt", 0.15);
     static final double PESO_CROSS = Parametros.decimal("tabu.peso_cross", 0.15);
-    /** Peso del operador Recarga (solo en la simulación con estado; Etapa 10.2). */
+    /** Peso del operador Recarga (solo en la simulación con estado). */
     static final double PESO_RECARGA = Parametros.decimal("tabu.peso_recarga", 0.10);
-    /** Peso del operador Reparto (solo con reparto.productos=si; Etapa 31, SI-28). */
+    /** Peso del operador Reparto (solo con reparto.productos=si). */
     static final double PESO_REPARTO = Parametros.decimal("tabu.peso_reparto", 0.15);
 
     /** Generador aleatorio de ESTA ejecución: la misma semilla da la misma búsqueda. */
     private final Random azar;
 
-    // ===== Contadores de la última ejecución de este objeto (R6) =====
+    // ===== Contadores de la última ejecución de este objeto =====
     long ultimasIteraciones;
     long ultimasEvaluaciones;
     /** Milisegundos desde el inicio hasta que se encontró la mejor solución. */
@@ -73,8 +73,8 @@ class BusquedaTabu {
     /**
      * Corrida del experimento: obtiene la solución inicial y busca. El
      * cronómetro empieza ANTES de obtenerla, de modo que consume parte del
-     * mismo Ta, igual que la población inicial del AG consume parte del suyo (R10).
-     * Solución inicial (Etapa 11.3, "replanificar, no volver a planificar"):
+     * mismo Ta, igual que la población inicial del AG consume parte del suyo.
+     * Solución inicial ("replanificar, no volver a planificar"):
      * el plan vigente reparado del contexto (con los pedidos nuevos ya
      * insertados) si existe; si no (primer ciclo o modo estático), Clarke & Wright.
      */

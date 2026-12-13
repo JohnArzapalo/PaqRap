@@ -9,7 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 35 (sección E del formulario): la instantánea trae lo que necesita el panel para ordenar, filtrar y
+ * La instantánea trae lo que necesita el panel para ordenar, filtrar y
  * buscar unidades, ver los envíos de cada almacén y la lista de envíos: origen y destino de cada unidad con
  * sus horas y km, almacén de la última recarga, hora estimada de cada parada, origen y horas de cada entrega,
  * y lo entregado en las últimas 24 h.

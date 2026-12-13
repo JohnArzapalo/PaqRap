@@ -20,7 +20,7 @@ import java.util.Set;
  *  Búsqueda Tabú, en OperadoresVecindario) aceptando solo mejoras, y
  *  (si hay entregas sin asignar e INSERCION_EN_BL) Inserción en 1 de cada
  *  2 movimientos: sin ella la búsqueda local solo pulía el costo y empeoraba
- *  H en instancias con más carga que la flota (medición de la Etapa 6.1). Luego
+ *  H en instancias con más carga que la flota. Luego
  *  devuelve la mejora al cromosoma: concatena las rutas en una permutación
  *  y asigna a cada pedido el tipo de su unidad, para que se herede.
  *  Se desactiva con ag.busqueda_local=no.
@@ -29,10 +29,10 @@ import java.util.Set;
  *  maxEvaluaciones > 0, por número de evaluaciones (modo reproducible).
  *  Una "evaluación" es una decodificación Split de un cromosoma o una
  *  evaluación de un vecino de la búsqueda local. El criterio se revisa antes de
- *  cada hijo (Etapa 27; antes, solo al terminar la generación) y en cada
+ *  cada hijo (antes, solo al terminar la generación) y en cada
  *  movimiento de la búsqueda local.
  *
- *  Sin estado estático (Etapa 24): cada ejecución usa su propio objeto
+ *  Sin estado estático: cada ejecución usa su propio objeto
  *  (new AlgoritmoGenetico(semilla)), con su generador aleatorio, su
  *  presupuesto y sus contadores. Así varias simulaciones pueden correr en
  *  paralelo sin pisarse. Los parámetros son constantes leídas una vez del
@@ -72,16 +72,16 @@ class AlgoritmoGenetico {
     /** Mejor solución de la generación 0 (antes de evolucionar), para el visualizador. */
     Solucion solucionGeneracion0;
 
-    /** {H, S} del mejor individuo en cada generación (curva de convergencia, R11). */
+    /** {H, S} del mejor individuo en cada generación (curva de convergencia). */
     final List<double[]> historialConvergencia = new ArrayList<>();
 
-    // ===== Contadores de la última ejecución (R6) =====
+    // ===== Contadores de la última ejecución =====
     long ultimasGeneraciones;
     long ultimasEvaluaciones;
     /** Milisegundos desde el inicio hasta que se encontró la mejor solución. */
     long ultimoTiempoMejorMs;
     /** Tramos de la solución devuelta que no pudieron usar el tipo pedido por
-     *  el cromosoma (no quedaba una unidad libre de ese tipo) (R5). */
+     *  el cromosoma (no quedaba una unidad libre de ese tipo). */
     int ultimosTramosCambioTipo;
 
     /** Tramos con cambio de tipo en la última llamada a split(). */
@@ -112,7 +112,7 @@ class AlgoritmoGenetico {
 
     Solucion ejecutar(List<Pedido> pedidosPendientes, List<UnidadTransporte> flotaDisponible,
                               long presupuestoMs, long maxEvaluaciones, int tamPoblacion) {
-        // El cronómetro empieza ANTES de crear y evaluar la población inicial (R10)
+        // El cronómetro empieza ANTES de crear y evaluar la población inicial
         this.inicioEjecucion = System.currentTimeMillis();
         this.presupuestoMs = presupuestoMs;
         this.maxEvaluaciones = maxEvaluaciones;
@@ -122,7 +122,7 @@ class AlgoritmoGenetico {
         tiposFlota = tiposDisponibles(flotaDisponible);
         Solucion planBase = Contexto.actual().planBase;
         Poblacion poblacion = inicializarPoblacion(pedidosPendientes, tamPoblacion, planBase);
-        // Etapa 27: el presupuesto se revisa también aquí. Si se agota, la población se queda
+        // El presupuesto se revisa también aquí. Si se agota, la población se queda
         // con los individuos ya evaluados (al menos uno: el primero es el plan vigente sembrado)
         List<Cromosoma> evaluados = new ArrayList<>();
         for (Cromosoma c : poblacion.individuos) {
@@ -146,7 +146,7 @@ class AlgoritmoGenetico {
             nuevaGeneracion.add(poblacion.individuos.get(0).copiar());   // elitismo simple
 
             while (nuevaGeneracion.size() < tamPoblacion) {
-                // Etapa 27: el presupuesto se revisa antes de cada hijo, no solo al terminar la
+                // El presupuesto se revisa antes de cada hijo, no solo al terminar la
                 // generación. Con cargas altas una generación dura más de un segundo y el AG
                 // excedía Ta (2.75 s de media con Ta = 2 s), con más cómputo que Tabú.
                 // Si se agota, la generación queda incompleta: sus hijos ya evaluados cuentan.
@@ -261,7 +261,7 @@ class AlgoritmoGenetico {
         return new Cromosoma(perm, tipos);
     }
 
-    /** Proporción de la población sembrada con el plan vigente y variaciones suyas (Etapa 11.3). */
+    /** Proporción de la población sembrada con el plan vigente y variaciones suyas. */
     static final double PROPORCION_SEMBRADA = Parametros.decimal("ag.proporcion_sembrada", 0.3);
 
     /** Población inicial. Si hay plan vigente (replanificación), una parte se siembra
@@ -376,7 +376,7 @@ class AlgoritmoGenetico {
      *  tramo hacia adelante acumulando carga, km y hora: O(m·n²).
      *  Decodifica el resultado en una Solución evaluable.
      *
-     *  LIMITACIÓN CONOCIDA (R5): la programación dinámica limita el TOTAL de
+     *  LIMITACIÓN CONOCIDA: la programación dinámica limita el TOTAL de
      *  rutas al número de vehículos, pero NO controla cuántas unidades hay de
      *  cada tipo (p. ej., solo 10 autos). Por eso, al decodificar, un tramo
      *  puede quedarse sin una unidad libre de su tipo; entonces se usa, entre
@@ -498,7 +498,7 @@ class AlgoritmoGenetico {
         return a.costo < b.costo;
     }
 
-    // ================= Split con estado (simulación; Etapas 10.2 y 11) =================
+    // ================= Split con estado (simulación) =================
 
     /**
      * Decodificador para la simulación con estado. Cada unidad parte de su

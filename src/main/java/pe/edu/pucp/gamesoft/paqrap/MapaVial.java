@@ -18,7 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Red vial con bloqueos (Etapa 9).
+ * Red vial con bloqueos.
  *
  * - Retícula de 71 × 51 nodos (x = 0..70, y = 0..50), cada 1 km, calles de
  *   doble sentido y sin diagonales.
@@ -41,11 +41,9 @@ import java.util.regex.Pattern;
  *   abiertos), se usa la distancia Manhattan.
  * - Tiempos en horas absolutas desde el día 1 a las 00:00.
  *
- * Las cachés están sincronizadas (etapa 33): en la planificación por bloques, el planificador
+ * Las cachés están sincronizadas: en la planificación por bloques, el planificador
  * (otro hilo) y el simulador de una misma corrida usan el mismo mapa. Cada corrida tiene su
- * propia instancia (ExperimentoSimulacion.copiar, etapa 28).
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-01 (retícula y bloqueos), SI-02 (unión de estados en la ventana del tramo), SI-15 (bloqueadoDurante para no_evaluable), SI-22 (la ventana incluye las paradas de alimentación), SI-23 (limiteEfectivo).
+ * propia instancia (ExperimentoSimulacion.copiar).
  */
 final class MapaVial {
 
@@ -167,7 +165,7 @@ final class MapaVial {
     }
 
     /**
-     * Hora límite efectiva (Etapa 23, SI-23): si el destino está bloqueado en la hora límite,
+     * Hora límite efectiva: si el destino está bloqueado en la hora límite,
      * ese bloqueo termina después de ella y la entrega tendría que esperar al desbloqueo, así
      * que el último momento útil para llegar es el INICIO de ese bloqueo (a esa hora el nodo ya
      * está bloqueado: hay que llegar antes). En otro caso, la hora límite.
@@ -195,9 +193,7 @@ final class MapaVial {
     }
 
     /** Igual, pero si hay alimentación la llegada estimada incluye las paradas de
-     *  1 h (03, 11, 19 h) que caen en el viaje: la ventana del tramo es la real
-     *  (Etapa 22; antes una comida a mitad del viaje dejaba fuera un bloqueo que
-     *  empezaba durante ella y la unidad quedaba detenida hasta que terminara). */
+     *  1 h (03, 11, 19 h) que caen en el viaje: la ventana del tramo es la real. */
     double distanciaTramo(int x1, int y1, int x2, int y2, double tH, double v, boolean alimentacion) {
         int[] rango = rangoTramo(x1, y1, x2, y2, tH, v, alimentacion);
         return distancia(x1, y1, x2, y2, rango[0], rango[1]);
@@ -283,7 +279,7 @@ final class MapaVial {
         return Arrays.copyOf(v, k);
     }
 
-    /** Nodos bloqueados en algún momento de los intervalos i1..i2. Sincronizado (Etapa 33): en la
+    /** Nodos bloqueados en algún momento de los intervalos i1..i2. Sincronizado: en la
      *  planificación por bloques, el planificador (otro hilo) y el simulador usan el mismo mapa. */
     private synchronized BitSet union(int i1, int i2) {
         if (i1 == i2) return estados[i1];

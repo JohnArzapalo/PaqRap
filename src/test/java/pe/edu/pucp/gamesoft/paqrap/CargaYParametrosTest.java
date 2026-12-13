@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Etapa 38 (indicación del profesor, 14-nov-2026): la pantalla de inicio solo pide la fecha y la hora; la
- * carga de archivos (SI-37) y los parámetros del sistema (SI-36) son opciones aparte. Se prueban con
+ * La pantalla de inicio solo pide la fecha y la hora; la
+ * carga de archivos y los parámetros del sistema son opciones aparte. Se prueban con
  * carpetas temporales: juego_de_datos/ y config/ no se tocan.
  */
 class CargaYParametrosTest {
@@ -113,7 +113,7 @@ class CargaYParametrosTest {
     @Test
     void losParametrosSeGuardanYSobrevivenAlReinicio() throws IOException {
         ParametrosSistema p = ParametrosSistema.vigentes();
-        assertEquals(10, p.autos);
+        assertEquals(28, p.autos, "flota del juego de datos vigente");
         assertEquals(40, p.llenadoBajo);
         assertEquals(120, p.ritmo(Simulador.Escenario.SIM_5D), 1e-9, "5 días en 60 min");
         assertEquals(1, p.ritmo(Simulador.Escenario.DIA_A_DIA), 1e-9);
@@ -122,7 +122,7 @@ class CargaYParametrosTest {
         ParametrosSistema.recargar();   // como si se reiniciara el servidor
         p = ParametrosSistema.vigentes();
         assertEquals(8, p.autos);
-        assertEquals(15, p.motos, "lo que no se cambió se mantiene");
+        assertEquals(52, p.motos, "lo que no se cambió se mantiene");
         assertEquals(30, p.llenadoBajo);
         assertEquals(80, p.llenadoAlto);
         assertEquals(240, p.ritmo(Simulador.Escenario.SIM_5D), 1e-9);
@@ -135,11 +135,11 @@ class CargaYParametrosTest {
         ParametrosSistema.actualizar(Map.of("motos", "12"));
         String guardado = Files.readString(ParametrosSistema.archivo);
         for (Map<String, String> malo : List.of(Map.of("llenado_bajo", "80", "llenado_alto", "70"),
-                Map.of("autos", "0", "motos", "0", "bicicletas", "0"), Map.of("autos", "31"),
+                Map.of("autos", "0", "motos", "0", "bicicletas", "0"), Map.of("autos", "100"),
                 Map.of("holgura_verde", "30", "holgura_ambar", "60"), Map.of("ritmo_COLAPSO", "900"), Map.of("autos", "diez")))
             assertThrows(IllegalArgumentException.class, () -> ParametrosSistema.actualizar(malo), malo.toString());
         assertEquals(guardado, Files.readString(ParametrosSistema.archivo), "el archivo no cambió");
         assertEquals(12, ParametrosSistema.vigentes().motos);
-        assertFalse(ParametrosSistema.vigentes().autos == 31);
+        assertFalse(ParametrosSistema.vigentes().autos == 100);
     }
 }

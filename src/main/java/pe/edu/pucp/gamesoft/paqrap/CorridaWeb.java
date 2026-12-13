@@ -7,10 +7,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Una corrida de un escenario lanzada desde el visualizador web (Etapa 32).
+ * Una corrida de un escenario lanzada desde el visualizador web.
  * Arma la simulación con los datos oficiales a partir de la fecha elegida, la
  * corre en su propio hilo (ServicioSimulacion) y le da al servidor el estado
- * en JSON. Planifica con Búsqueda Tabú, el algoritmo elegido (etapa 30).
+ * en JSON. Planifica con Búsqueda Tabú, el algoritmo elegido.
  *
  * Escenarios:
  *  - SIM_5D: 5 días a ritmo escalado (por defecto, 5 días en 60 min reales; también 30).
@@ -31,6 +31,8 @@ final class CorridaWeb {
     final double factor;
     final int autos, motos, bicicletas;
     private final ServicioSimulacion servicio;
+    /** Clave del operador: solo la recibe el dispositivo que inició la corrida. Los demás son espectadores. */
+    private final String claveOperador = java.util.UUID.randomUUID().toString();
     private volatile long finRealMs = 0;
     private int pedidosRegistrados = 0;
 
@@ -65,7 +67,7 @@ final class CorridaWeb {
     }
 
     /**
-     * Presupuesto de los planes calculados con adelanto (etapa 33): una fracción del adelanto en
+     * Presupuesto de los planes calculados con adelanto: una fracción del adelanto en
      * tiempo real, nunca menos que Ta ni más que el tope. La otra parte queda de margen: copiar y
      * proyectar el estado, una PC más lenta y más pedidos cerca del colapso (el tiempo crece con
      * la demanda). Con 5 días en 60 min, el adelanto dura 15 s y Tabú usa 7.5 s; en 30 min, 3.75 s.
@@ -86,12 +88,12 @@ final class CorridaWeb {
         cfg.horizonteMin = horizonteMin(esc);
         cfg.detenerEnColapso = true;
         cfg.reloj = Reloj.escalado(factor);
-        // Etapa 33 (SI-30): planificación por bloques con adelanto, en otro hilo, para que el reloj
+        // Planificación por bloques con adelanto, en otro hilo, para que el reloj
         // no se detenga a esperar al planificador. El planificador debe terminar dentro del
         // adelanto en tiempo real (Ta < adelanto: si no, el bloque llega tarde y el reloj espera).
         cfg.bloqueMin = Parametros.decimal("bloque.min", 60);
         cfg.adelantoEnParalelo = true;
-        cfg.regresoSinTareas = true;   // Etapa 35 (SI-34): las unidades sin tareas vuelven a un almacén con stock
+        cfg.regresoSinTareas = true;   // Las unidades sin tareas vuelven a un almacén con stock
         double adelantoRealMs = cfg.adelantoMin / factor * 60_000;
         if (cfg.bloqueMin > 0 && cfg.taMs >= adelantoRealMs)
             throw new IllegalArgumentException(String.format(java.util.Locale.US,
@@ -100,12 +102,15 @@ final class CorridaWeb {
         cfg.factorReloj = factor;
         cfg.taBloqueMs = taBloqueMs(cfg.taMs, adelantoRealMs, Parametros.decimal("bloque.fraccion_ta", 0.5),
                 Parametros.entero("bloque.ta_max_ms", 10_000));
-        // Etapa 35 (A22, SI-33): los pedidos se leen por partes, línea a línea, hasta el bloque siguiente;
+        // Los pedidos se leen por partes, línea a línea, hasta el bloque siguiente;
         // los bloqueos y mantenimientos (conocidos de antemano) se cargan por mes, como antes.
-        DatosOficiales datos = DatosOficiales.cargar(YearMonth.from(inicio), cfg.inicioMin, cfg.horizonteMin, false);
+        // El día a día puede empezar sin archivo de ventas: los pedidos los registra el operador.
+        boolean exigirVentas = esc != Simulador.Escenario.DIA_A_DIA;
+        DatosOficiales datos = DatosOficiales.cargar(YearMonth.from(inicio), cfg.inicioMin, cfg.horizonteMin, false, exigirVentas);
         cfg.mapa = new MapaVial(datos.bloqueos);
         cfg.mantenimientos = datos.mantenimientos;
-        FuentePedidos pedidos = new LectorVentasIncremental(YearMonth.from(inicio), cfg.inicioMin, cfg.inicioMin + cfg.horizonteMin);
+        FuentePedidos pedidos = new LectorVentasIncremental(YearMonth.from(inicio), cfg.inicioMin,
+                cfg.inicioMin + cfg.horizonteMin, exigirVentas);
         ServicioSimulacion servicio = new ServicioSimulacion(pedidos, flota(autos, motos, bicicletas),
                 Planificador.tabu((int) Parametros.entero("tabu.duracion", 8)), cfg);
         CorridaWeb c = new CorridaWeb(esc, inicio, inicioMs, factor, autos, motos, bicicletas, servicio);
@@ -115,6 +120,15 @@ final class CorridaWeb {
 
     boolean enCurso() {
         return servicio.enCurso();
+    }
+
+    String claveOperador() {
+        return claveOperador;
+    }
+
+    /** true si la clave es la del dispositivo que inició la corrida. */
+    boolean esOperador(String clave) {
+        return clave != null && claveOperador.equals(clave.trim());
     }
 
     /** EN_EJECUCION, COLAPSO, FINALIZADA (horizonte cumplido o detenida) o ERROR. */
@@ -140,7 +154,12 @@ final class CorridaWeb {
 
     /** {"corrida": {...}, "estado": instantánea de la simulación}. */
     String estadoJson() {
-        return "{\"corrida\":" + corridaJson() + ",\"estado\":" + servicio.instantanea() + "}";
+        return estadoJson(null);
+    }
+
+    /** Instantánea para un dispositivo: «operador» dice si su clave es la del que inició la corrida. */
+    String estadoJson(String clave) {
+        return "{\"operador\":" + esOperador(clave) + ",\"corrida\":" + corridaJson() + ",\"estado\":" + servicio.instantanea() + "}";
     }
 
     String eventosJson(int desde) {
@@ -185,7 +204,7 @@ final class CorridaWeb {
     }
 
     /**
-     * Carga masiva de la operación día a día (Etapa 35, Tarea 6; B13): cada línea con el formato del profesor
+     * Carga masiva de la operación día a día: cada línea con el formato del profesor
      * (##d##h##m:x,y,cliente,cantidad,plazo) se registra en SU fecha y hora: ##d es el día del mes en curso de
      * la operación. Las líneas con hora ya pasada, fecha inválida, destino fuera del mapa o formato inválido
      * se rechazan con su motivo. Devuelve {"aceptados": [...], "rechazados": [...]}.

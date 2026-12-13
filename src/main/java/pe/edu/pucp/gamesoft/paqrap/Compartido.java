@@ -16,8 +16,6 @@ import java.util.Set;
  * bloqueos (MapaVial) y alimentación. Con el contexto por defecto
  * reproduce exactamente el modelo anterior (salida del central en la hora 0,
  * Manhattan, regreso al central), que es el que usan Main y el modo estático.
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-02, SI-03, SI-04, SI-05, SI-07, SI-14, SI-16 (la penalidad de estabilidad va a S, nunca a H), SI-20 (holgura de seguridad, también solo en S), SI-23 (la holgura se mide hasta la hora límite efectiva).
  */
 class Compartido {
 
@@ -52,7 +50,7 @@ class Compartido {
     /** Resultado de evaluar una ruta en el contexto vigente. */
     static final class EvalRuta {
         double km, costo, finH;   // costo = km × costo/km + penalidad de estabilidad (si hay plan vigente)
-        int tarde;                // PRODUCTOS que llegan después de su hora límite (SI-28)
+        int tarde;                // PRODUCTOS que llegan después de su hora límite
         int cambiosDeUnidad;     // entregas que cambian de unidad frente al plan vigente
         double faltaHolguraH;     // horas de margen que faltan (entregas a tiempo con margen < holgura)
         boolean factible = true;
@@ -127,7 +125,7 @@ class Compartido {
         for (int i = 0; i < n; i++) {
             ParadaAlg p = r.paradas.get(i);
             if (i > 0 && mismaVisita(r.paradas.get(i - 1), p)) {
-                // Reparto por productos (SI-28): partes consecutivas del mismo pedido son UNA
+                // Reparto por productos: partes consecutivas del mismo pedido son UNA
                 // visita al cliente, con la misma llegada y una sola hora de entrega
                 Pedido ped = p.pedido;
                 if (ped.enAveriada != null && (trasvasados == null || !trasvasados.contains(ped.enAveriada)))
@@ -139,7 +137,7 @@ class Compartido {
                 continue;
             }
             int qx = p.x(), qy = p.y();
-            if (p.tipo == TipoParada.ENTREGA) {   // destino bloqueado con la regla NODO_VECINO (Etapa 17)
+            if (p.tipo == TipoParada.ENTREGA) {   // destino bloqueado con la regla NODO_VECINO
                 int[] punto = cx.puntoDeEntrega(px, py, qx, qy, reloj, cx.velocidad(tipo));
                 qx = punto[0];
                 qy = punto[1];
@@ -214,29 +212,29 @@ class Compartido {
         e.finH = reloj;
         e.km = km;
         e.costo = km * tipo.costoPorKilometro;
-        // Costo de estabilidad (Etapa 18): entregas que el plan vigente tenía en otra unidad
+        // Costo de estabilidad: entregas que el plan vigente tenía en otra unidad
         if (cx.asignacionVigente != null && cx.penalidadCambio > 0) {
             for (ParadaAlg p : r.paradas) {
                 if (p.tipo != TipoParada.ENTREGA) continue;
                 String antes = cx.asignacionVigente.get(p.pedido.id);
-                // Parte nueva de este ciclo (SI-28): se compara con la unidad de la entrega de la que salió
+                // Parte nueva de este ciclo: se compara con la unidad de la entrega de la que salió
                 if (antes == null && p.pedido.idPadre != null) antes = cx.asignacionVigente.get(p.pedido.idPadre);
                 if (antes != null && !antes.equals(r.unidad.codigo)) e.cambiosDeUnidad++;
             }
             e.costo += e.cambiosDeUnidad * cx.penalidadCambio;
         }
-        // Holgura de seguridad (Etapa 22): solo S
+        // Holgura de seguridad: solo S
         e.costo += e.faltaHolguraH * cx.penalidadHolgura;
         return e;
     }
 
     /** Plazo de una entrega a la que se llega en "llegada": los productos tarde suman en
-     *  tarde (H se cuenta en productos, SI-28); si llega a tiempo, el margen que le falta
+     *  tarde (H se cuenta en productos); si llega a tiempo, el margen que le falta
      *  para la holgura de seguridad suma en faltaHolguraH. */
     private static void registrarLlegada(EvalRuta e, Contexto cx, Pedido ped, double llegada) {
         if (llegada > ped.horaLimite()) e.tarde += ped.cantidad;
         else if (cx.conEstado && cx.holguraH > 0) {
-            // El margen se mide hasta la hora límite EFECTIVA (SI-23): si el destino se
+            // El margen se mide hasta la hora límite EFECTIVA: si el destino se
             // bloquea antes del plazo y hasta después, el margen real acaba cuando empieza
             // el bloqueo (un pequeño retraso obligaría a esperar y la entrega saldría tarde)
             double margen = cx.limiteEfectivo(ped) - llegada;
@@ -245,7 +243,7 @@ class Compartido {
     }
 
     /** true si "b" entrega otra parte del mismo pedido justo después de "a": es la
-     *  misma visita al cliente (reparto por productos, SI-28). */
+     *  misma visita al cliente (reparto por productos). */
     static boolean mismaVisita(ParadaAlg a, ParadaAlg b) {
         return a.tipo == TipoParada.ENTREGA && b.tipo == TipoParada.ENTREGA
                 && a.pedido.idOriginal.equals(b.pedido.idOriginal) && a.x() == b.x() && a.y() == b.y();
@@ -279,14 +277,14 @@ class Compartido {
         return p.tipo == TipoParada.ENTREGA && horaLlegada > p.pedido.horaLimite();
     }
 
-    /** Productos de la ruta que llegan fuera de plazo (SI-28). */
+    /** Productos de la ruta que llegan fuera de plazo. */
     static int pedidosTarde(RutaAlg r) {
         return evaluarRuta(r).tarde;
     }
 
     /** 4.1.4 Función objetivo jerárquica de dos niveles: recalcula H y S
      *  de una Solución completa a partir de sus rutas.
-     *  H = productos sin asignar + productos fuera de plazo (SI-28: las unidades
+     *  H = productos sin asignar + productos fuera de plazo (las unidades
      *  entregan productos; basta un producto tarde para el colapso).
      *  S = costo total en soles. Se compara primero H y luego S.
      *  Siempre usa la unidad REAL de cada ruta (tipo, velocidad y costo).
@@ -336,7 +334,7 @@ class Compartido {
         return (System.currentTimeMillis() - inicioEjecucionMs) >= presupuestoMs;
     }
 
-    // ===================== Métricas por pedido original (R9) =====================
+    // ===================== Métricas por pedido original =====================
 
     /** Ids de las entregas que fallan: sin asignar o que llegan fuera de plazo. */
     static Set<String> entregasFallidas(Solucion s) {
@@ -369,7 +367,7 @@ class Compartido {
 
     /** true si la hora límite del pedido ya es imposible de cumplir en el
      *  instante de planificación (hora 0), incluso yendo directo desde el
-     *  almacén central con el tipo de vehículo más rápido de la flota (R8).
+     *  almacén central con el tipo de vehículo más rápido de la flota.
      *  Ese incumplimiento no es atribuible al algoritmo. */
     static boolean vencidoAlPlanificar(Pedido p, List<UnidadTransporte> flota) {
         double vMax = 0;

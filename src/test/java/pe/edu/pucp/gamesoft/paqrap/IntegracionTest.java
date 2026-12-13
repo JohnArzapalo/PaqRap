@@ -10,7 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** Etapa 21.2: instantánea JSON y eventos externos (capa independiente de la tecnología web). */
+/** Instantánea JSON y eventos externos (capa independiente de la tecnología web). */
 class IntegracionTest {
 
     @AfterEach
@@ -70,7 +70,7 @@ class IntegracionTest {
         assertTrue(r.registro.stream().anyMatch(e -> e.tipo == Simulador.Evt.T.AVERIA && e.unidad.equals("TA01")));
     }
 
-    /** Etapa 37: una avería que no se podría aplicar se rechaza con su motivo, no se da por registrada. */
+    /** Una avería que no se podría aplicar se rechaza con su motivo, no se da por registrada. */
     @Test
     void averiaExternaInvalidaSeRechaza() {
         Simulador.Config c = SimuladorTest.config(60);
@@ -83,7 +83,7 @@ class IntegracionTest {
         assertThrows(IllegalStateException.class, () -> s.inyectarAveria("TM01", 1), "la corrida ya terminó");
     }
 
-    /** Etapa 37: una unidad que ya está averiada no se puede volver a averiar mientras corre la simulación. */
+    /** Una unidad que ya está averiada no se puede volver a averiar mientras corre la simulación. */
     @Test
     void unidadAveriadaNoSeVuelveAAveriar() throws Exception {
         Simulador.Config c = SimuladorTest.config(60);
@@ -100,7 +100,7 @@ class IntegracionTest {
         assertEquals(1, r.averiasAplicadas);
     }
 
-    /** Etapa 35 (D10 a D13): la instantánea de una unidad averiada trae su tipo y hasta cuándo dura la
+    /** La instantánea de una unidad averiada trae su tipo y hasta cuándo dura la
      *  avería, para que el visualizador la muestre con el color de su tipo el tiempo que le corresponde.
      *  Tipo 2 en el minuto 0: en el lugar hasta las 04:00 (4 h) y disponible al terminar el turno siguiente (15:00). */
     @Test
@@ -122,7 +122,7 @@ class IntegracionTest {
     }
 
     /** El cambio de velocidad rige desde la siguiente replanificación (P16), solo en
-     *  esa simulación: la velocidad configurada del tipo no cambia (Etapa 24). */
+     *  esa simulación: la velocidad configurada del tipo no cambia. */
     @Test
     void cambioDeVelocidadEnLaSiguienteReplanificacion() {
         Simulador.Config c = SimuladorTest.config(60);

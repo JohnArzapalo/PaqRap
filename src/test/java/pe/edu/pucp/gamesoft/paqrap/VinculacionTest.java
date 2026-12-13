@@ -12,7 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 35 (F02 a F04): la ruta anterior de un envío, con sus escalas y los tramos que recorrió a bordo
+ * La ruta anterior de un envío, con sus escalas y los tramos que recorrió a bordo
  * de cada unidad (GET /api/corridas/{ESC}/historial?id=...).
  */
 class VinculacionTest {

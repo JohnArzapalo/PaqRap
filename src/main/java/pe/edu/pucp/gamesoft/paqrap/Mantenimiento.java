@@ -11,16 +11,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Mantenimiento preventivo (Etapa 12.5). Archivo mant.preventivo.m1.m2, un
+ * Mantenimiento preventivo. Archivo mant.preventivo.m1.m2, un
  * registro por línea:  aaaammdd:TTNN  -> la unidad no está disponible ese día
- * de 00:00 a 23:59 (en el central). Se usan los registros del mes simulado (etapa 28:
- * el archivo oficial trae dos meses) y el día (dd) dentro de ese mes. La duración por
+ * de 00:00 a 23:59 (en el central). Se usan los registros del mes simulado (el archivo
+ * oficial trae dos meses) y el día (dd) dentro de ese mes. La duración por
  * tipo aún está pendiente en la hoja del profesor:
  * parámetro mantenimiento.horas.TIPO (24 h por defecto, POR CONFIRMAR).
  * El planificador no asigna rutas que terminen después del inicio del
  * mantenimiento (Contexto.Inicio.noDisponibleDesdeH).
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-10 (24 h por defecto, en el central; las rutas terminan antes).
  */
 final class Mantenimiento {
     private static final Pattern REGISTRO = Pattern.compile("(\\d{4})(\\d{2})(\\d{2}):(\\w+)");
@@ -45,7 +43,7 @@ final class Mantenimiento {
     }
 
     /**
-     * Etapa 28: solo los registros del mes aaaamm (p. ej. 202609). El archivo oficial
+     * Solo los registros del mes aaaamm (p. ej. 202609). El archivo oficial
      * mant.preventivo.09.10 trae septiembre Y octubre; sin este filtro, al simular septiembre
      * también se aplicaban los días de octubre (20261003:TB10 dejaba a TB10 fuera el 3 de
      * septiembre). Con aaaamm <= 0 se leen todos.

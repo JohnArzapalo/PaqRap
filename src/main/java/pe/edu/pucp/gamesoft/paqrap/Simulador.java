@@ -49,7 +49,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *  - Mantenimiento preventivo: la unidad no se planifica en su ventana.
  *  - Alimentación: 1 h por turno (03, 11 y 19 h), dondequiera que esté.
  *  - Entregas parciales flexibles (10.3): estrategia "urgentes" (ver dividirUrgentes).
- *  - Planificación POR BLOQUES con adelanto (Etapa 33, SI-30; activa si bloqueMin > 0):
+ *  - Planificación POR BLOQUES con adelanto (activa si bloqueMin > 0):
  *    en vez de replanificar cada Sa, el tiempo se divide en bloques de bloqueMin
  *    minutos simulados. Cada bloque se planifica adelantoMin minutos ANTES de que
  *    empiece, sobre el estado PROYECTADO a su inicio: una copia del simulador
@@ -58,15 +58,13 @@ import java.util.concurrent.locks.ReentrantLock;
  *    planificador y cada unidad empieza el bloque donde terminó el anterior.
  *    Los pedidos que llegan después del corte se insertan en el plan al empezar
  *    el bloque (sin correr el algoritmo) y el bloque siguiente los optimiza.
- *    Vía de excepción (pregunta 18): un pedido urgente, una avería o un bloqueo
+ *    Vía de excepción: un pedido urgente, una avería o un bloqueo
  *    en el camino replanifican en el instante.
  *
  * COLAPSO (P3 del profesor): el primer instante en que una unidad de producto
  * de cualquier pedido supera su hora límite sin haberse entregado (a bordo,
  * en una unidad averiada o sin asignar). Se registra el pedido, la unidad y
  * la causa, y la simulación termina (salvo SIM_5D con detenerEnColapso = no).
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-04, SI-07, SI-08, SI-09, SI-11, SI-15 (inentregables por bloqueo), SI-16 (estabilidad), SI-18 (averías externas), SI-19, SI-20 (holgura), SI-21 (tolerancia en el límite), SI-22 (ventana del tramo con alimentación).
  */
 class Simulador {
 
@@ -82,22 +80,22 @@ class Simulador {
         double horizonteMin = -1;
         boolean detenerEnColapso = true;
         MapaVial mapa = null;
-        /** Regla para destinos bloqueados (Etapa 17; red.destino_bloqueado). */
+        /** Regla para destinos bloqueados (red.destino_bloqueado). */
         Contexto.ReglaDestino reglaDestino = Contexto.ReglaDestino.desde(Parametros.texto("red.destino_bloqueado", "esperar"));
-        /** Soles por entrega que cambia de unidad frente al plan vigente (Etapa 18; 0 = sin penalidad). */
+        /** Soles por entrega que cambia de unidad frente al plan vigente (0 = sin penalidad). */
         double penalidadEstabilidad = Parametros.decimal("estabilidad.penalidad_por_cambio", 16);
         double holguraMin = Parametros.decimal("plan.holgura_min", 60);
-        /** Minuto absoluto en que empieza la simulación (Etapa 22: ventanas de 5 días que no
+        /** Minuto absoluto en que empieza la simulación (ventanas de 5 días que no
          *  empiezan el día 1). El horizonte se cuenta desde aquí. */
         double inicioMin = 0;
         double penalidadHolgura = Parametros.decimal("plan.penalidad_holgura", 200);
         boolean almacenesIntermedios = !"no".equalsIgnoreCase(Parametros.texto("almacenes.intermedios", "si"));
         boolean alimentacion = !"no".equalsIgnoreCase(Parametros.texto("turnos.alimentacion", "si"));
-        /** Etapa 32: un pedido cuya hora límite EFECTIVA (SI-23) queda a menos de estos minutos de su
+        /** Un pedido cuya hora límite EFECTIVA queda a menos de estos minutos de su
          *  registro es urgente y su llegada dispara una replanificación (evento), sin esperar a Sa.
          *  0 = desactivado (así se corrió el experimento de las etapas 28 y 29). */
         double urgenteMin = Parametros.decimal("simulacion.urgente_min", 120);
-        /** Etapa 33 (SI-30): minutos simulados de cada bloque; 0 = replanificación periódica cada Sa
+        /** Minutos simulados de cada bloque; 0 = replanificación periódica cada Sa
          *  (así se corrió el experimento de las etapas 28 y 29). */
         double bloqueMin = 0;
         /** Minutos simulados antes del inicio de cada bloque en que se empieza a planificarlo. */
@@ -105,17 +103,17 @@ class Simulador {
         /** true: el bloque se planifica en otro hilo mientras la simulación sigue (visualizador);
          *  false: en el mismo hilo, en el instante del corte (experimento: mismo resultado, sin hilos). */
         boolean adelantoEnParalelo = false;
-        /** Etapa 35 (decisión del equipo, SI-34): una unidad que queda sin ruta vuelve al almacén más cercano con
+        /** Una unidad que queda sin ruta vuelve al almacén más cercano con
          *  stock en vez de quedarse donde está. Solo en las corridas del visualizador; el experimento no cambia. */
         boolean regresoSinTareas = false;
         /** Presupuesto (ms) de los planes calculados con adelanto, que no detienen el reloj; 0 = taMs.
          *  Las replanificaciones en el instante (excepciones) usan siempre taMs. */
         long taBloqueMs = 0;
-        /** Etapa 35: minutos simulados por minuto real (0 = sin espera). Con el visualizador, un plan adelantado que
+        /** Minutos simulados por minuto real (0 = sin espera). Con el visualizador, un plan adelantado que
          *  se lanza tarde (después de una excepción) usa como mucho fraccionTaBloque del tiempo real que le queda. */
         double factorReloj = 0;
         double fraccionTaBloque = Parametros.decimal("bloque.fraccion_ta", 0.5);
-        /** Reparto por productos (Etapa 31, SI-28): una entrega puede repartirse entre varias unidades. */
+        /** Reparto por productos: una entrega puede repartirse entre varias unidades. */
         boolean reparto = !"no".equalsIgnoreCase(Parametros.texto("reparto.productos", "si"));
         String estrategiaParciales = Parametros.texto("parciales.estrategia", "ninguna");
         double umbralUrgenciaH = Parametros.decimal("parciales.umbral_h", 8);
@@ -154,7 +152,7 @@ class Simulador {
         int averiasAplicadas, trasvases, bloqueosEncontrados, parcialesCreadas, entregasTarde;
         /** Pedidos originales inentregables por bloqueo (regla NO_EVALUABLE): excluidos del colapso. */
         int pedidosInentregablesBloqueo;
-        /** Planificación por bloques (SI-30): bloques iniciados, los que usaron el plan hecho con
+        /** Planificación por bloques: bloques iniciados, los que usaron el plan hecho con
          *  adelanto y los que tuvieron que esperar al planificador (su plan no estaba listo a tiempo). */
         int bloques, bloquesConAdelanto, bloquesTardios;
         /** Pasos de una unidad a un nodo que no es vecino del anterior (debe ser 0: sin saltos). */
@@ -178,7 +176,7 @@ class Simulador {
         final double finMin;
         final int cantidad;
         String unidad = "", detalle = "";
-        /** NODO (Etapa 35): minuto en que la unidad sale del nodo anterior hacia este (llegada − 1 km / v).
+        /** NODO: minuto en que la unidad sale del nodo anterior hacia este (llegada − 1 km / v).
          *  Con la llegada, el visualizador reproduce el desplazamiento sin interpolar a ojo. */
         double salidaMin = Double.NaN;
 
@@ -210,14 +208,14 @@ class Simulador {
         boolean averiaDejoLugar;
         int viajes;
         double km;   // recorridos por esta unidad (para el visualizador y el reporte)
-        // Seguimiento para el visualizador (Etapa 35, panel E06 a E17): no influye en la planificación.
+        // Seguimiento para el visualizador: no influye en la planificación.
         // Origen = última parada (almacén, cliente o trasvase) a la que llegó; salida = cuándo partió de ahí.
         String origenLugar = Compartido.ALMACEN_CENTRAL.codigo;
         int origenX = Compartido.ALMACEN_CENTRAL.x, origenY = Compartido.ALMACEN_CENTRAL.y;
         double origenLlegadaMin = Double.NaN, salidaMin = Double.NaN, kmEnSalida;
-        /** Almacén de la última recarga con productos (filtro por origen, E11). */
+        /** Almacén de la última recarga con productos (filtro por origen). */
         String ultimaRecarga = Compartido.ALMACEN_CENTRAL.codigo;
-        /** Recorrido de la unidad (minuto y nodo de cada paso) para la ruta anterior de un envío (F02, F04).
+        /** Recorrido de la unidad (minuto y nodo de cada paso) para la ruta anterior de un envío.
          *  Solo lo llena el simulador real; la copia proyectada empieza vacía. */
         double[] rastroMin = new double[64];
         int[] rastroNodo = new int[64];
@@ -263,7 +261,7 @@ class Simulador {
         }
     }
 
-    /** Lo que recibe el planificador en un instante (Etapa 33: se arma igual en la copia proyectada y en el real). */
+    /** Lo que recibe el planificador en un instante (se arma igual en la copia proyectada y en el real). */
     private static final class Preparacion {
         Contexto cx;
         List<Unidad> operativas;
@@ -275,14 +273,14 @@ class Simulador {
         String firma;
     }
 
-    /** Plan de un bloque calculado con adelanto sobre la copia proyectada (SI-30). */
+    /** Plan de un bloque calculado con adelanto sobre la copia proyectada. */
     private static final class Adelanto {
         final double inicioBloque, corte;
         String firma;
         Contexto cx;
         Planificador.Plan plan;   // null: la copia no llegó al inicio del bloque o no había nada que planificar
         double ms;
-        /** Etapa 35: líneas de tiempo del bloque siguiente (solo con el visualizador), para que lo tenga en cola. */
+        /** Líneas de tiempo del bloque siguiente (solo con el visualizador), para que lo tenga en cola. */
         Map<String, List<double[]>> trayectorias;
         Map<String, int[]> posiciones;
 
@@ -299,7 +297,7 @@ class Simulador {
     private final Planificador planificador;
     private final List<Unidad> unidades = new ArrayList<>();
     private final Map<String, Unidad> unidadPorCodigo = new HashMap<>();
-    /** Pedidos ya leídos de la fuente que todavía no llegaron (Etapa 35, A22: como mucho un bloque por delante). */
+    /** Pedidos ya leídos de la fuente que todavía no llegaron (como mucho un bloque por delante). */
     private final List<Pedido> porLlegar;
     /** De dónde salen los pedidos: una lista (experimento) o la lectura incremental de los archivos (web). null en la copia. */
     private final FuentePedidos fuente;
@@ -313,15 +311,15 @@ class Simulador {
     private final Map<String, String> estado = new HashMap<>();
     private final Map<String, Double> entregadaEn = new HashMap<>();
     private final Map<String, List<String>> partesDe = new LinkedHashMap<>();
-    // Seguimiento de productos para el visualizador (Etapa 35, E20 a E22, E31, F02): almacén donde se cargó cada
+    // Seguimiento de productos para el visualizador: almacén donde se cargó cada
     // entrega, cuándo, qué unidad la entregó y sus escalas. No influye en la planificación; la copia proyectada no los llena.
     private final Map<String, String> origenDe = new HashMap<>();
     private final Map<String, Double> cargadoEn = new HashMap<>();
     private final Map<String, String> entregadoPor = new HashMap<>();
-    /** Escalas de cada entrega (carga, trasvase, avería, devolución y entrega) para su ruta anterior (F02, F04). */
+    /** Escalas de cada entrega (carga, trasvase, avería, devolución y entrega) para su ruta anterior. */
     private final Map<String, List<Escala>> escalasDe = new HashMap<>();
 
-    /** Una escala de un envío: qué le pasó, cuándo, dónde y con qué unidad (Etapa 35). */
+    /** Una escala de un envío: qué le pasó, cuándo, dónde y con qué unidad. */
     private static final class Escala {
         final double min;
         final String tipo, lugar, unidad;
@@ -351,9 +349,9 @@ class Simulador {
     private boolean primerPlan = true;
     private boolean colapsoRegistrado = false;
     private int ciclo = 0;
-    /** Partes creadas al repartir productos (SI-28); se pasa a cada Contexto para que los ids no se repitan. */
+    /** Partes creadas al repartir productos; se pasa a cada Contexto para que los ids no se repitan. */
     private int partesCreadas = 0;
-    /** Minutos de llegada de los pedidos urgentes (ordenados); cada uno dispara una replanificación (Etapa 32). */
+    /** Minutos de llegada de los pedidos urgentes (ordenados); cada uno dispara una replanificación. */
     private final List<Double> llegadasUrgentes = new ArrayList<>();
     private int siguienteUrgente = 0;
     private double sumaMs = 0;
@@ -365,7 +363,7 @@ class Simulador {
     /** Próxima reposición de los intermedios (23:59:59). */
     private double proximaReposicion;
 
-    // ===== Planificación por bloques con adelanto (Etapa 33, SI-30) =====
+    // ===== Planificación por bloques con adelanto =====
     /** Inicio del próximo bloque (minuto absoluto). */
     private double proximoBloque;
     /** true si ya se lanzó (o se descartó) la planificación adelantada del próximo bloque. */
@@ -375,18 +373,18 @@ class Simulador {
     /** Último instante en que una excepción replanificó: los pedidos hasta ahí ya están en el plan. */
     private double ultimaExcepcion = Double.NEGATIVE_INFINITY;
     private ExecutorService ejecutor;
-    /** Etapa 35 (SI-32): true mientras la simulación está detenida esperando al planificador (replanificación en el instante). */
+    /** Es true mientras la simulación está detenida esperando al planificador (replanificación en el instante). */
     private volatile boolean pausado;
-    /** Etapa 35: true cuando la corrida terminó (horizonte, colapso o detención): su reloj ya no avanza. */
+    /** Es true cuando la corrida terminó (horizonte, colapso o detención): su reloj ya no avanza. */
     private volatile boolean terminada;
-    /** Etapa 35: versión del plan aplicado (sube con cada plan nuevo) y minuto en que se aplicó; el visualizador
+    /** Versión del plan aplicado (sube con cada plan nuevo) y minuto en que se aplicó; el visualizador
      *  vuelve a pedir las trayectorias cuando cambia. */
     private int planVersion;
     private double planAplicadoMin;
     /** true en la copia que proyecta el estado al inicio de un bloque: no registra eventos. */
     private boolean proyeccion = false;
 
-    // ===== Integración con el visualizador (Etapa 21) =====
+    // ===== Integración con el visualizador =====
     /** Protege el estado mientras otro hilo arma una instantánea; se libera durante la
      *  espera del reloj y mientras el planificador trabaja. */
     private final ReentrantLock cerrojo = new ReentrantLock();
@@ -394,12 +392,12 @@ class Simulador {
     private final ConcurrentLinkedQueue<Object[]> averiasExternas = new ConcurrentLinkedQueue<>();
     /** Pedidos registrados desde fuera (visualizador, operación día a día); llegan en el instante actual. */
     private final ConcurrentLinkedQueue<Pedido> pedidosExternos = new ConcurrentLinkedQueue<>();
-    /** Pedidos de la carga masiva del día a día (etapa 35): llegan en SU hora de registro, que es futura. */
+    /** Pedidos de la carga masiva del día a día: llegan en SU hora de registro, que es futura. */
     private final ConcurrentLinkedQueue<Pedido> pedidosProgramados = new ConcurrentLinkedQueue<>();
     private final Set<String> idsProgramados = new java.util.HashSet<>();
     /** Cambios de velocidad pendientes (se aplican en la siguiente replanificación, P16). */
     private final ConcurrentLinkedQueue<Object[]> velocidadesPendientes = new ConcurrentLinkedQueue<>();
-    /** Velocidades vigentes en ESTA simulación tras los cambios en caliente (Etapa 24). */
+    /** Velocidades vigentes en ESTA simulación tras los cambios en caliente. */
     private final EnumMap<TipoUnidad, Double> velocidades = new EnumMap<>(TipoUnidad.class);
     private volatile Thread hilo;
     private volatile boolean detenerSolicitado;
@@ -417,8 +415,8 @@ class Simulador {
         if (cfg.bloqueMin > 0 && (cfg.adelantoMin <= 0 || cfg.adelantoMin > cfg.bloqueMin))
             throw new IllegalArgumentException("El adelanto (" + cfg.adelantoMin + " min) debe ser positivo y no mayor que el bloque ("
                     + cfg.bloqueMin + " min)");
-        // Etapa 35 (A22, SI-33): los pedidos se leen de la fuente por partes, a medida que hacen falta
-        // (leerPedidos); las llegadas urgentes (Etapa 32, esUrgente) se detectan al leerlos.
+        // Los pedidos se leen de la fuente por partes, a medida que hacen falta
+        // (leerPedidos); las llegadas urgentes (esUrgente) se detectan al leerlos.
         this.fuente = fuente;
         tActual = cfg.inicioMin;   // antes de que arranque el hilo, «ahora» es el inicio de la corrida
         porLlegar = new ArrayList<>();
@@ -428,7 +426,7 @@ class Simulador {
     }
 
     /**
-     * Copia del estado para proyectar el inicio de un bloque (Etapa 33, SI-30). Copia
+     * Copia del estado para proyectar el inicio de un bloque. Copia
      * todo lo que cambia al avanzar la línea de tiempo; los pedidos, las paradas y los
      * eventos se comparten porque nadie los modifica. No registra eventos ni espera al reloj.
      */
@@ -468,9 +466,9 @@ class Simulador {
     }
 
     /**
-     * Etapa 32 (SI-29): un pedido es urgente si, cuando entre al plan, le quedarían menos de
-     * urgenteMin minutos hasta su hora límite efectiva (SI-23); su llegada replanifica en el
-     * instante. Sin bloques entra al plan al llegar; con bloques (SI-30), al inicio del bloque
+     * Un pedido es urgente si, cuando entre al plan, le quedarían menos de
+     * urgenteMin minutos hasta su hora límite efectiva; su llegada replanifica en el
+     * instante. Sin bloques entra al plan al llegar; con bloques, al inicio del bloque
      * siguiente (planificado con adelanto o, si llegó después del corte, por inserción), así
      * que la espera se descuenta del margen.
      */
@@ -490,7 +488,7 @@ class Simulador {
      * @param pedidos entregas con horaRegistro ABSOLUTA en horas (LectorPedidos.leerAbsoluto)
      */
     /**
-     * Etapa 35 (A22): lee de la fuente los pedidos registrados hasta hastaMin (los que hagan falta para
+     * Lee de la fuente los pedidos registrados hasta hastaMin (los que hagan falta para
      * decidir hasta el próximo bloque o replanificación) y detecta los urgentes. Descarta de la memoria
      * los que ya llegaron. Sin fuente (la copia proyectada) no hace nada.
      */
@@ -498,7 +496,7 @@ class Simulador {
         if (fuente == null) return;
         for (Pedido p : fuente.leerHasta(hastaMin)) {
             // En su lugar por hora, no al final: puede haber un pedido de la carga masiva programado más
-            // adelante, y si quedara delante retendría a los del archivo hasta su hora (revisión de la etapa 35)
+            // adelante, y si quedara delante retendría a los del archivo hasta su hora
             insertarPorLlegar(p);
             if (esUrgente(p, p.horaRegistro * 60)) insertarUrgente(p.horaRegistro * 60);
             if (fuente.originalesTotales() < 0 && originalesLeidos.add(p.idOriginal)) res.pedidosOriginalesTotal++;
@@ -524,7 +522,7 @@ class Simulador {
         return new Simulador(FuentePedidos.deLista(pedidos), flota, planificador, cfg);
     }
 
-    /** Crea la simulación con otra fuente de pedidos (Etapa 35: lectura incremental de los archivos oficiales). */
+    /** Crea la simulación con otra fuente de pedidos (lectura incremental de los archivos oficiales). */
     static Simulador crear(FuentePedidos fuente, List<UnidadTransporte> flota, Planificador planificador, Config cfg) {
         return new Simulador(fuente, flota, planificador, cfg);
     }
@@ -543,7 +541,7 @@ class Simulador {
 
     /**
      * Evento externo (visualizador): avería de la unidad AHORA. Seguro desde otro hilo.
-     * Etapa 37: rechaza lo que no se podría aplicar, para que el operador vea el motivo en vez de un registro falso.
+     * Rechaza lo que no se podría aplicar, para que el operador vea el motivo en vez de un registro falso.
      */
     void inyectarAveria(String codigoUnidad, int tipo) {
         cerrojo.lock();
@@ -573,7 +571,7 @@ class Simulador {
         if (h != null) h.interrupt();   // corta la espera del reloj para atenderlo ya
     }
 
-    /** Minuto que marca el reloj de la corrida en este instante real (Etapa 35): el último instante procesado si
+    /** Minuto que marca el reloj de la corrida en este instante real: el último instante procesado si
      *  está en pausa, terminada o sin espera; con ritmo escalado, lo que avanzó el reloj desde entonces. */
     double minutoDelReloj() {
         if (pausado || terminada) return tActual;
@@ -581,7 +579,7 @@ class Simulador {
     }
 
     /**
-     * Pedido de la carga masiva de la operación día a día (Etapa 35, Tarea 6): llega en SU hora de registro
+     * Pedido de la carga masiva de la operación día a día: llega en SU hora de registro
      * (no antes de ahora), como los del archivo oficial: entra al plan del bloque que le corresponde y, si es
      * urgente, replanifica al llegar. Seguro desde otro hilo.
      */
@@ -746,7 +744,7 @@ class Simulador {
             while ((nuevo = pedidosExternos.poll()) != null) {   // registrados desde el visualizador
                 nuevo.horaRegistro = t / 60.0;
                 // Se suma a los pedidos por llegar con su hora de registro. Sin bloques se planifica ahora
-                // mismo; con bloques (también en la operación día a día, etapa 35), solo si es urgente;
+                // mismo; con bloques (también en la operación día a día), solo si es urgente;
                 // si no, entra al plan del bloque siguiente (o se inserta al empezar, si llegó después del corte)
                 insertarPorLlegar(nuevo);
                 registrar(new Evt(Evt.T.REPLANIFICACION, t, nuevo.x, nuevo.y, List.of(nuevo.id), null, t, nuevo.cantidad), "",
@@ -754,7 +752,7 @@ class Simulador {
                                 + nuevo.y + "), plazo " + nuevo.plazoMaximoHoras + " h");
                 replanEvento |= cfg.bloqueMin <= 0 || esUrgente(nuevo, t);
             }
-            while ((nuevo = pedidosProgramados.poll()) != null) programar(nuevo, t);   // carga masiva (etapa 35)
+            while ((nuevo = pedidosProgramados.poll()) != null) programar(nuevo, t);   // carga masiva
             replanEvento |= aplicarTransiciones(t);
 
             // 5. Replanificación periódica (cada Sa, o al empezar cada bloque) o por evento. Resguardo:
@@ -841,7 +839,7 @@ class Simulador {
         return replan;
     }
 
-    // ============================ Planificación por bloques (Etapa 33, SI-30) ============================
+    // ============================ Planificación por bloques ============================
 
     /** Próximo instante de la planificación por bloques: el corte del próximo bloque (si aún
      *  no se planificó con adelanto) o su inicio. */
@@ -886,7 +884,7 @@ class Simulador {
         Simulador copia = new Simulador(this);
         double inicioBloque = proximoBloque;
         if (cfg.adelantoEnParalelo) {
-            // Un hilo por plan adelantado (Etapa 35): si una excepción descarta uno que se está calculando,
+            // Un hilo por plan adelantado: si una excepción descarta uno que se está calculando,
             // termina en segundo plano y no retrasa al siguiente ni a la replanificación en el instante
             if (ejecutor == null) ejecutor = Executors.newCachedThreadPool(r -> {
                 Thread h = new Thread(r, "planificador-bloques");
@@ -929,7 +927,7 @@ class Simulador {
             a.plan = calcular(pr, presupuestoMs);
             a.ms = (System.nanoTime() - t0) / 1e6;
             if (cfg.adelantoEnParalelo) {
-                // Solo para el visualizador (Etapa 35): la COPIA aplica el plan y guarda las líneas de tiempo
+                // Solo para el visualizador: la COPIA aplica el plan y guarda las líneas de tiempo
                 // del bloque siguiente, que el visualizador tiene en cola. No cambia el plan ni el estado real.
                 aplicarPlan(inicioBloque, pr, a.plan, a.cx, a.ms, "");
                 a.posiciones = new HashMap<>();
@@ -1009,7 +1007,7 @@ class Simulador {
      * aplicado con la misma inserción que repara el plan vigente (milisegundos, sin correr el
      * algoritmo), y el bloque siguiente los optimiza con el resto. Así un pedido espera a lo sumo
      * un bloque para tener unidad; sin esto esperaba un bloque más el adelanto, y con la flota
-     * cerca de su capacidad eso basta para colapsar (etapa 33, datos oficiales).
+     * cerca de su capacidad eso basta para colapsar (datos oficiales).
      */
     private void insertarLlegadasTardias(double t) {
         if (siguiente >= porLlegar.size() || porLlegar.get(siguiente).horaRegistro * 60 > t) return;
@@ -1025,7 +1023,7 @@ class Simulador {
         }
     }
 
-    /** Descarta el plan adelantado pendiente sin esperarlo (Etapa 35): una excepción cambió el estado, así que
+    /** Descarta el plan adelantado pendiente sin esperarlo: una excepción cambió el estado, así que
      *  ese plan ya no sirve. Antes se lo esperaba (hasta el presupuesto del bloque) y la pantalla quedaba detenida. */
     private void descartarAdelanto() {
         if (pendiente == null) return;
@@ -1057,7 +1055,7 @@ class Simulador {
         } catch (ExecutionException e) {
             throw new IllegalStateException("Falló la planificación con adelanto", e.getCause());
         } finally {
-            if (tarde) {   // la simulación esperó al planificador: ese tiempo real no es tiempo simulado (SI-32)
+            if (tarde) {   // la simulación esperó al planificador: ese tiempo real no es tiempo simulado
                 pausado = false;
                 cfg.reloj.pausa(System.currentTimeMillis() - r0);
             }
@@ -1091,7 +1089,7 @@ class Simulador {
                 if (!proyeccion) un.pisar(e.min, e.x, e.y);
                 break;
             case SALIDA:
-                un.salidaMin = e.min;   // sale del origen (seguimiento, etapa 35)
+                un.salidaMin = e.min;   // sale del origen (seguimiento)
                 un.kmEnSalida = un.km;
                 registrar(e, un.u.codigo, "hacia (" + e.cantidad / 1000 + "," + e.cantidad % 1000 + ")");
                 break;
@@ -1166,7 +1164,7 @@ class Simulador {
         }
     }
 
-    /** Seguimiento (etapa 35): la unidad llegó a una parada, que pasa a ser su origen; aún no sale de ella. */
+    /** Seguimiento: la unidad llegó a una parada, que pasa a ser su origen; aún no sale de ella. */
     private static void llegoA(Unidad un, String lugar, Evt e) {
         un.origenLugar = lugar;
         un.origenX = e.x;
@@ -1201,7 +1199,7 @@ class Simulador {
      *  SIM_5D sin detención, los siguientes vencimientos se cuentan como tarde. */
     /** Tolerancia numérica (min): una entrega que llega en el mismo instante que la hora
      *  límite (salvo error de redondeo en la conversión horas-minutos) cuenta como a tiempo.
-     *  Sin ella, un plan con holgura exactamente 0 colapsaba por 1e-12 min (Etapa 22). */
+     *  Sin ella, un plan con holgura exactamente 0 colapsaba por 1e-12 min. */
     static final double TOLERANCIA_MIN = 1e-6;
 
     /** true si en el minuto t ya pasó la hora límite (con la tolerancia numérica). */
@@ -1282,12 +1280,30 @@ class Simulador {
 
     // ============================ Replanificación ============================
 
+    /**
+     * true si el destino se bloquea antes de que cualquier producto pueda llegar y sigue bloqueado en la
+     * hora límite. Los productos de un pedido nuevo salen de un almacén (lo que llevan las unidades ya es de
+     * otros pedidos), así que la cota inferior del viaje es la distancia Manhattan desde el almacén más
+     * cercano (los bloqueos solo la alargan) a la mayor velocidad de la flota, contada desde el registro.
+     * Si ni así se llega antes de que empiece el bloqueo, nadie puede cumplir.
+     */
+    private boolean imposiblePorBloqueo(Pedido p, double t) {
+        double efectivoH = cfg.mapa.limiteEfectivo(p.x, p.y, p.horaLimite());
+        if (efectivoH >= p.horaLimite()) return false;   // el destino no está bloqueado en la hora límite
+        double vMax = 0;
+        for (TipoUnidad tipo : TipoUnidad.values()) vMax = Math.max(vMax, velocidad(tipo));
+        double km = Double.MAX_VALUE;
+        for (Almacen a : new Almacen[]{Compartido.ALMACEN_CENTRAL, Compartido.ALMACEN_NOROESTE, Compartido.ALMACEN_ESTE})
+            km = Math.min(km, Math.abs(a.x - p.x) + Math.abs(a.y - p.y));
+        return p.horaRegistro + km / vMax > efectivoH + TOLERANCIA_MIN / 60;
+    }
+
     /** Llegada de una entrega: pasa a pendiente (en almacén) y su plazo entra a la cola del colapso. */
     private void registrarLlegada(Pedido p, double t) {
         if (cfg.mapa != null && cfg.reglaDestino == Contexto.ReglaDestino.NO_EVALUABLE
-                && cfg.mapa.bloqueadoDurante(p.x, p.y, p.horaRegistro, p.horaLimite())) {
-            // Destino bloqueado desde el registro hasta la hora límite: nadie puede cumplir.
-            // Se excluye del colapso y se cuenta aparte (Etapa 17.1).
+                && (cfg.mapa.bloqueadoDurante(p.x, p.y, p.horaRegistro, p.horaLimite()) || imposiblePorBloqueo(p, t))) {
+            // Destino bloqueado desde el registro hasta la hora límite, o bloqueado antes de que nadie
+            // pueda llegar y hasta la hora límite: nadie puede cumplir. Se excluye del colapso y se cuenta aparte.
             if (inentregables.add(p.idOriginal)) res.pedidosInentregablesBloqueo++;
             registrar(new Evt(Evt.T.BLOQUEO, t, p.x, p.y, List.of(p.id), null, t, 0), "",
                     "pedido inentregable por bloqueo (excluido del colapso)");
@@ -1302,7 +1318,7 @@ class Simulador {
 
     /** Planifica en el instante t con los pedidos que llegaron hasta "corte" y aplica el plan. */
     private void replanificar(double t, double corte) {
-        // Etapa 35 (SI-32): mientras se planifica en el instante la simulación está detenida; al terminar,
+        // Mientras se planifica en el instante la simulación está detenida; al terminar,
         // el reloj descuenta ese tiempo real para no saltar hacia adelante (solo con ritmo escalado).
         long r0 = System.currentTimeMillis();
         pausado = true;
@@ -1414,14 +1430,14 @@ class Simulador {
         aPlanificar.sort(Comparator.comparing(p -> p.id));   // orden estable (reproducible)
         if (aPlanificar.isEmpty() || disponibles.isEmpty()) return null;
 
-        cx.partesCreadas = partesCreadas;   // ids de partes únicos en toda la simulación (SI-28)
+        cx.partesCreadas = partesCreadas;   // ids de partes únicos en toda la simulación
         Contexto.usar(cx);
-        // Estabilidad (Etapa 18): el costo de cambiar entregas de unidad se mide contra el plan vigente
+        // Estabilidad: el costo de cambiar entregas de unidad se mide contra el plan vigente
         if (!primerPlan) cx.asignacionVigente = asignacionAnterior;
         cx.planBase = primerPlan ? null : planVigenteReparado(operativas, aPlanificar, disponibles);
         primerPlan = false;
         if (cx.planBase != null) {
-            // La reparación pudo repartir pedidos nuevos (SI-28): ambos algoritmos
+            // La reparación pudo repartir pedidos nuevos: ambos algoritmos
             // parten de esas mismas partes
             adoptarReparto(cx.planBase.todasLasEntregas(), t);
             aPlanificar = cx.planBase.todasLasEntregas();
@@ -1482,7 +1498,7 @@ class Simulador {
         List<Pedido> entregasPlan = new ArrayList<>(plan.sinAsignar);
         for (RutaAlg r : plan.rutas)
             for (ParadaAlg pa : r.paradas) if (pa.tipo == TipoParada.ENTREGA) entregasPlan.add(pa.pedido);
-        adoptarReparto(entregasPlan, t);   // partes que creó o unió el planificador (SI-28)
+        adoptarReparto(entregasPlan, t);   // partes que creó o unió el planificador
         res.replanificaciones++;
         sumaMs += ms;
         res.planificadorMsMax = Math.max(res.planificadorMsMax, ms);
@@ -1522,7 +1538,7 @@ class Simulador {
      * ir en unidades distintas de cualquier tipo (cada parte suma 1 h de
      * acondicionamiento). Estrategia "ninguna": solo los bloques de 24.
      */
-    /** Hora límite efectiva (absoluta, en horas) de una entrega: la urgencia real (SI-23). */
+    /** Hora límite efectiva (absoluta, en horas) de una entrega: la urgencia real. */
     private double limiteEfectivoH(Pedido p) {
         return Contexto.limiteEfectivo(cfg.mapa, cfg.reglaDestino, p, 0);
     }
@@ -1617,9 +1633,9 @@ class Simulador {
         }
         List<Pedido> faltantes = new ArrayList<>();
         for (Pedido p : aPlanificar) if (!usados.contains(p.id)) faltantes.add(p);
-        faltantes.sort(Comparator.<Pedido>comparingDouble(cx::limiteEfectivo).thenComparing(p -> p.id));   // urgencia real (SI-23)
+        faltantes.sort(Comparator.<Pedido>comparingDouble(cx::limiteEfectivo).thenComparing(p -> p.id));   // urgencia real
         for (Pedido pendiente : faltantes) {
-            // Reparto por productos (SI-28): si no cabe entero a tiempo, una unidad
+            // Reparto por productos: si no cabe entero a tiempo, una unidad
             // lleva los productos que le caben y el resto va a otra
             Pedido p = pendiente;
             while (p != null) {
@@ -1636,7 +1652,7 @@ class Simulador {
     }
 
     /**
-     * Reparto por productos (Etapa 31, SI-28): el planificador puede repartir entre
+     * Reparto por productos: el planificador puede repartir entre
      * unidades los productos en almacén de un pedido (partes nuevas) o volver a
      * unir partes. El simulador adopta ese reparto: registra las partes nuevas,
      * actualiza la cantidad de las que cambiaron y retira (estado "X") las que ya
@@ -1766,7 +1782,7 @@ class Simulador {
     }
 
     /**
-     * Unidad sin tareas en el plan nuevo (Etapa 35, SI-34): vuelve al almacén más cercano por la red que tenga
+     * Unidad sin tareas en el plan nuevo: vuelve al almacén más cercano por la red que tenga
      * stock (el central siempre), saliendo de donde está o del nodo al que va llegando. Si ya está en un
      * almacén, se queda. La línea de tiempo es la de cualquier tramo: nodo a nodo, con la alimentación.
      */
@@ -1876,7 +1892,7 @@ class Simulador {
                 unidad, pedidos, e.x, e.y, detalle.replace(',', ';')));
     }
 
-    // ============================ Instantánea (Etapa 21) ============================
+    // ============================ Instantánea ============================
 
     /**
      * Estado completo en JSON, en el instante actual, para cualquier visualizador:
@@ -1884,7 +1900,7 @@ class Simulador {
      * posición, estado, carga, próximas paradas y camino restante; bloqueos
      * activos; pedidos pendientes, asignados y en curso; indicadores. Seguro
      * desde otro hilo. Los minutos se cuentan desde el día 1 a las 00:00 del
-     * primer mes de datos (Etapa 32: es el formato que lee el visualizador web).
+     * primer mes de datos (es el formato que lee el visualizador web).
      */
     String instantaneaJson() {
         cerrojo.lock();
@@ -1894,10 +1910,10 @@ class Simulador {
             j.abrirObjeto("reloj").valor("simulado_min", t).valor("simulado", formatear(t))
              .valor("real_ms", System.currentTimeMillis()).valor("escenario", cfg.escenario.name())
              .valor("inicio_min", cfg.inicioMin).valor("horizonte_min", cfg.horizonte()).valor("pausado", pausado)
-             // Etapa 35: minuto que marca el reloj de la corrida AHORA. simulado_min es el último instante procesado
+             // Minuto que marca el reloj de la corrida AHORA. simulado_min es el último instante procesado
              // (va atrás hasta el siguiente evento); el visualizador usa ahora_min para mover las unidades sin saltos.
              .valor("ahora_min", minutoDelReloj()).cerrarObjeto();
-            // Etapa 35: versión del plan vigente y bloque en curso; si cambia la versión, el visualizador pide /bloques
+            // Versión del plan vigente y bloque en curso; si cambia la versión, el visualizador pide /bloques
             j.abrirObjeto("plan").valor("version", planVersion).valor("aplicado_min", planAplicadoMin);
             if (cfg.bloqueMin > 0) j.valor("bloque_inicio_min", proximoBloque - cfg.bloqueMin).valor("bloque_fin_min", proximoBloque)
                     .valor("siguiente_listo", adelantoListo() != null);
@@ -1931,7 +1947,7 @@ class Simulador {
             }
             j.cerrarArreglo();
             Map<String, String> asignadaA = new HashMap<>();   // entregas en almacén que ya tienen unidad en el plan
-            // Etapa 35 (E20, E21, E31): lo que dice el plan vigente de cada entrega: de qué almacén y cuándo
+            // Lo que dice el plan vigente de cada entrega: de qué almacén y cuándo
             // sale (su RECARGA) y cuándo llega al cliente (su ENTREGA)
             Map<String, Evt> saleEn = new HashMap<>(), llegaEn = new HashMap<>();
             for (Unidad un : unidades)
@@ -2002,13 +2018,13 @@ class Simulador {
                  .valor("cantidad", p.cantidad).valor("limite_min", p.horaLimite() * 60).valor("estado", situacion)
                  .valor("unidad", unidad).valor("vencida", vencidas.contains(p.id))
                  .valor("plazo_h", p.plazoMaximoHoras).valor("registro_min", p.horaRegistro * 60)
-                 // Etapa 35: almacén de origen (ya cargado, o el de la recarga planificada) y horas de salida y llegada
+                 // Almacén de origen (ya cargado, o el de la recarga planificada) y horas de salida y llegada
                  .valor("origen", origenDe.containsKey(p.id) ? origenDe.get(p.id) : sale != null ? sale.parada.almacen.codigo : null)
                  .valor("salida_min", cargadoEn.containsKey(p.id) ? cargadoEn.get(p.id) : sale != null ? sale.min : Double.NaN)
                  .valor("llegada_min", llega != null ? llega.min : Double.NaN).cerrarObjeto();
             }
             j.cerrarArreglo();
-            // Etapa 35 (E22, E32): entregas hechas en las últimas 24 h, con su origen, unidad y hora
+            // Entregas hechas en las últimas 24 h, con su origen, unidad y hora
             j.abrirArreglo("entregados");
             for (Map.Entry<String, Double> e : entregadaEn.entrySet()) {
                 if (e.getValue() < t - 1440) continue;
@@ -2055,7 +2071,7 @@ class Simulador {
     }
 
     /**
-     * Origen y destino de una unidad para el panel (Etapa 35, E06 a E09 y E14 a E17):
+     * Origen y destino de una unidad para el panel:
      *  - origen: la última parada a la que llegó (almacén, cliente o trasvase), cuándo llegó, cuándo salió de
      *    ella (null si aún no sale) y los km recorridos desde entonces;
      *  - destino: la próxima parada del plan, cuándo sale hacia ella (si aún no salió), cuándo llega y los km
@@ -2093,7 +2109,7 @@ class Simulador {
         j.valor("km_por_recorrer", kmTotal);
     }
 
-    // ============================ Ruta anterior de un envío (Etapa 35, F02 a F04) ============================
+    // ============================ Ruta anterior de un envío ============================
 
     /**
      * Historial de un pedido (o de la parte o el producto indicados, p. ej. «c1234-L5+3·p2»): sus partes con
@@ -2146,7 +2162,7 @@ class Simulador {
         }
     }
 
-    // ============================ Trayectorias por bloques (Etapa 35) ============================
+    // ============================ Trayectorias por bloques ============================
 
     /** Líneas de tiempo comprometidas de las unidades operativas hasta hastaMin: por cada nodo,
      *  {salida del nodo anterior, llegada, x, y}. Es lo que la unidad hará si nada cambia el plan. */
@@ -2177,7 +2193,7 @@ class Simulador {
     }
 
     /**
-     * Trayectorias para el visualizador (GET /api/corridas/{ESC}/bloques; SI-30, propuesta_bloques.md §6):
+     * Trayectorias para el visualizador (GET /api/corridas/{ESC}/bloques, propuesta_bloques.md §6):
      * la línea de tiempo nodo a nodo del bloque en curso y del siguiente según el plan vigente y, si ya
      * está calculado, el plan del bloque siguiente (en cola). Con ellas el visualizador reproduce el
      * desplazamiento según el reloj, sin saltos: cada plan nuevo empieza donde está cada unidad.
@@ -2284,7 +2300,7 @@ class Simulador {
                 if (e.getValue().equals("P") && !enRuta.contains(e.getKey())) sinUnidad++;
             }
             j.cerrarArreglo().valor("pedidos_vigentes", vigentes);
-            // Etapa 35 (G08 a G10): la última planificación estable completa: el plan vigente al cierre, con cada
+            // La última planificación estable completa: el plan vigente al cierre, con cada
             // parada de cada unidad, su carga y su hora estimada de llegada, y el regreso al almacén
             // Pedidos que ya llegaron (o se registraron) pero aún esperan al bloque siguiente, y los programados
             int porPlanificar = 0, programados = 0;

@@ -10,7 +10,7 @@ package pe.edu.pucp.gamesoft.paqrap;
  * Capacidad y costo son datos del caso (fijos). La velocidad se lee de
  * config/parametros.properties (clave velocidad.TIPO); por defecto, la del
  * enunciado. Es final: un cambio en caliente (P16) rige solo en su simulación
- * (Simulador.velocidad y Contexto.velocidad; Etapa 24), no en todo el proceso.
+ * (Simulador.velocidad y Contexto.velocidad), no en todo el proceso.
  */
 enum TipoUnidad {
     AUTO(24, 40, 8.00),

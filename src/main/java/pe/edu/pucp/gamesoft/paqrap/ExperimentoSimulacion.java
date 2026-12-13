@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 /**
- * Modo SIMULACIÓN del experimento (Etapa 14, alineado con el profesor):
+ * Modo SIMULACIÓN del experimento (alineado con el profesor):
  * algoritmo (TABU, AG) × carga (BAJA, MEDIA, ALTA) × réplicas, escenario
  * EXPERIMENTO por defecto (sin pantalla, hasta el colapso o el tope de
  * seguridad), con bloqueos, almacenes intermedios y replanificación con estado.
@@ -56,33 +56,33 @@ final class ExperimentoSimulacion {
     static boolean ACELERADO = false;
     static String PREFIJO_EVENTOS = null;
     static String DESTINO_BLOQUEADO = null;          // null = parámetro red.destino_bloqueado
-    static boolean EXCLUIR_DESTINOS_BLOQUEADOS = false;   // solo datos sintéticos (Etapa 17.2)
+    static boolean EXCLUIR_DESTINOS_BLOQUEADOS = false;   // solo datos sintéticos
     static Double PENALIDAD_ESTABILIDAD = null;      // null = parámetro estabilidad.penalidad_por_cambio
-    static Double HOLGURA_MIN = null;                // null = parámetro plan.holgura_min (Etapa 22)
-    /** Etapa 22: día del mes en que empieza la simulación (1 = inicio del archivo). Los pedidos
+    static Double HOLGURA_MIN = null;                // null = parámetro plan.holgura_min
+    /** Día del mes en que empieza la simulación (1 = inicio del archivo). Los pedidos
      *  registrados antes se descartan; el horizonte (p. ej., 5 días en SIM_5D) se cuenta desde ahí. */
     static int DIA_INICIO = 1;
     static Double PENALIDAD_HOLGURA = null;          // null = parámetro plan.penalidad_holgura
-    /** Etapa 19.2: calibra un tope de evaluaciones por algoritmo equivalente a Ta en esta PC. */
+    /** Calibra un tope de evaluaciones por algoritmo equivalente a Ta en esta PC. */
     static boolean CALIBRAR_EVALUACIONES = false;
     /**
-     * Etapa 24: corridas simultáneas en este proceso (--hilos N; 1 = una tras otra).
+     * Corridas simultáneas en este proceso (--hilos N; 1 = una tras otra).
      * Con parada por evaluaciones el resultado es idéntico con cualquier N. Con parada por
      * tiempo (Ta), los hilos se reparten la CPU: usar N ≤ núcleos físicos, y mezclar
      * algoritmos en el orden aleatorio para que ninguno quede en desventaja.
      */
     static int HILOS = 1;
     /**
-     * Etapa 25: situaciones del experimento. "por_replica" (por defecto): la réplica r de cada
+     * Situaciones del experimento. "por_replica" (por defecto): la réplica r de cada
      * nivel usa su propia muestra de pedidos (semilla de carga distinta), la misma para TABU y AG;
      * así el % de colapsos resume muchas situaciones y el diseño sigue pareado. "por_nivel": una
-     * sola muestra por nivel para todas las réplicas (diseño anterior a la etapa 25).
+     * sola muestra por nivel para todas las réplicas.
      */
     static String SITUACIONES = Parametros.texto("experimento.situaciones", "por_replica");
-    /** Etapa 25: niveles a medida (--cargas NOMBRE=fraccion,...), p. ej. para calibrar; null = BAJA, MEDIA, ALTA. */
+    /** Niveles a medida (--cargas NOMBRE=fraccion,...), p. ej. para calibrar; null = BAJA, MEDIA, ALTA. */
     static String CARGAS = null;
     /**
-     * Etapa 28, ventanas reales (--situaciones ventanas): carpetas con los archivos MENSUALES del
+     * Ventanas reales (--situaciones ventanas): carpetas con los archivos MENSUALES del
      * profesor (ventas.aaaamm.txt y bloqueo.aamm.txt) y rango de meses (--meses 202609-202812).
      * Cada situación es un tramo real de 5 días de un mes (inicio los días 1, 6, 11, 16, 21, 26),
      * con los pedidos, bloqueos y mantenimientos de ese mes; no se inventa ningún pedido.
@@ -107,7 +107,7 @@ final class ExperimentoSimulacion {
         Path ruta;
         String archivoCarga;
         int originales, paquetes;
-        // Etapa 28, ventanas reales: bloqueos, inicio y mantenimientos PROPIOS de la situación
+        // Ventanas reales: bloqueos, inicio y mantenimientos PROPIOS de la situación
         // (null / -1 = los de la configuración base)
         Path bloqueos = null;
         double inicioMin = -1;
@@ -168,7 +168,7 @@ final class ExperimentoSimulacion {
         if (PENALIDAD_HOLGURA != null) base.penalidadHolgura = PENALIDAD_HOLGURA;
         base.mapa = "no".equalsIgnoreCase(bloqueos) || "no".equalsIgnoreCase(Parametros.texto("red.bloqueos", "si"))
                 ? null : MapaVial.leer(bloqueos);
-        // Etapa 28: solo los mantenimientos del mes de las ventas (el archivo oficial trae dos meses)
+        // Solo los mantenimientos del mes de las ventas (el archivo oficial trae dos meses)
         if (ARCHIVO_MANTENIMIENTO != null)
             base.mantenimientos = Mantenimiento.leer(ARCHIVO_MANTENIMIENTO, Mantenimiento.mesDeArchivo(archivo));
         String salida = Experimento.SALIDA_CSV != null ? Experimento.SALIDA_CSV
@@ -186,7 +186,7 @@ final class ExperimentoSimulacion {
                 AVERIAS ? "sí" : "no", base.estrategiaParciales, base.alimentacion ? "sí" : "no",
                 AlgoritmoGenetico.BUSQUEDA_LOCAL ? "sí" : "no");
         if (base.bloqueMin > 0)
-            System.out.printf(Locale.US, "Planificación por bloques (SI-30): bloques de %.0f min planificados %.0f min antes (Sa no se usa)%n",
+            System.out.printf(Locale.US, "Planificación por bloques: bloques de %.0f min planificados %.0f min antes (Sa no se usa)%n",
                     base.bloqueMin, base.adelantoMin);
 
         // 1. Capacidad teórica diaria (C_max) a partir del archivo base
@@ -265,7 +265,7 @@ final class ExperimentoSimulacion {
             n.fraccion = fracciones.get(k);
             int descartados = 0;
             for (int r = 1; r <= (porReplica ? Experimento.REPLICAS : 1); r++) {
-                // Semilla de carga: por nivel, semilla_base + k + 1 (como antes de la etapa 25);
+                // Semilla de carga: por nivel, semilla_base + k + 1;
                 // por réplica, semilla_base + 1000·(k + 1) + r. Mismas opciones -> mismos archivos en cualquier PC.
                 long semilla = porReplica ? semillaBase + 1000L * (k + 1) + r : semillaBase + k + 1;
                 Path destino = carpeta.resolve(GeneradorCarga.nombreArchivo(n.nombre, n.fraccion, semilla, archivo, excluir));
@@ -366,7 +366,7 @@ final class ExperimentoSimulacion {
                     + "bloqueos_encontrados,averias_aplicadas,trasvases,parciales_creadas,tiempo_real_ms,regla_destino,"
                     + "pedidos_inentregables_bloqueo,penalidad_estabilidad,pc,sha256_ventas,sha256_bloqueos,"
                     + "holgura_min,penalidad_holgura,dia_inicio,horas_desde_inicio,situaciones,semilla_carga");
-            // Etapa 24: sin estado estático, las corridas pueden ir en paralelo (--hilos N), cada
+            // Sin estado estático, las corridas pueden ir en paralelo (--hilos N), cada
             // una en su hilo. Con N = 1 (por defecto) van una tras otra, como antes. Las filas del
             // CSV se escriben siempre en el orden aleatorio de la matriz, sea cual sea N.
             final Map<String, Long> topesCorrida = topes;
@@ -379,7 +379,7 @@ final class ExperimentoSimulacion {
                 filas.add(hilos.submit(() -> {
                     Simulador.Config cfg = copiar(base);
                     cfg.semilla = c.semilla;
-                    // Ventanas reales (etapa 28): bloqueos, día de inicio y mantenimientos de su mes
+                    // Ventanas reales: bloqueos, día de inicio y mantenimientos de su mes
                     if (c.situacion.bloqueos != null) cfg.mapa = MapaVial.leer(c.situacion.bloqueos.toString());
                     if (c.situacion.inicioMin >= 0) cfg.inicioMin = c.situacion.inicioMin;
                     if (c.situacion.mantenimientos != null) cfg.mantenimientos = c.situacion.mantenimientos;
@@ -440,7 +440,7 @@ final class ExperimentoSimulacion {
                             r.replanificaciones, r.replanPorEvento, r.bloqueosEncontrados, ms / 1000)
                             + (cfg.bloqueMin > 0 ? String.format(Locale.US, "  bloques=%d (con adelanto %d, tardíos %d)  saltos=%d",
                                     r.bloques, r.bloquesConAdelanto, r.bloquesTardios, r.saltos) : "");
-                    r.registro.clear();   // Etapa 28: los eventos ya no se usan; no se guardan hasta el final
+                    r.registro.clear();   // Los eventos ya no se usan; no se guardan hasta el final
                     return fila;
                 }));
             }
@@ -478,7 +478,7 @@ final class ExperimentoSimulacion {
         System.out.println("\nResultados guardados en: " + Paths.get(salida).toAbsolutePath());
     }
 
-    // ===================== Ventanas reales (etapa 28) =====================
+    // ===================== Ventanas reales =====================
 
     /** Archivo de ventas del mes aaaamm en CARPETA_VENTAS (formato del profesor: ventas.202609.txt). */
     static Path archivoVentas(int aaaamm) {
@@ -645,7 +645,7 @@ final class ExperimentoSimulacion {
         return topes;
     }
 
-    /** Configuración de una corrida a partir de la base. Etapa 28: cada corrida recibe SU PROPIO
+    /** Configuración de una corrida a partir de la base. Cada corrida recibe SU PROPIO
      *  MapaVial (mismos bloqueos), porque las cachés de distancias no son seguras entre hilos:
      *  compartido entre corridas en paralelo (--hilos), la caché crecía sin límite (falta de
      *  memoria con los datos oficiales) y podía devolver distancias equivocadas. */

@@ -40,9 +40,7 @@ class SimuladorTest {
     /** Un pedido que no se puede completar a tiempo (20 paquetes y una sola
      *  bicicleta: aun repartiendo en viajes de 4, con 1.5 h por viaje, solo
      *  llegan 12 antes de las 4 h) colapsa en el minuto exacto de su hora
-     *  límite (hl = 4 h -> 240 min), aunque la replanificación sea cada 7 min.
-     *  Hasta la etapa 30 eran 12 paquetes, que entonces no cabían en la
-     *  bicicleta; con el reparto por productos (SI-28) sí llegan a tiempo. */
+     *  límite (hl = 4 h -> 240 min), aunque la replanificación sea cada 7 min. */
     @Test
     void pedidoVencidoSinEntregaColapsaEnElMinutoExacto() {
         List<Pedido> pedidos = List.of(new Pedido("A", "A", 30, 14, 20, 4, 0.0));
@@ -114,7 +112,7 @@ class SimuladorTest {
 
     /** 10.3: un pedido urgente de 20 paquetes sin autos colapsa por capacidad si no se
      *  divide; con la estrategia "urgentes" se reparte entre motos y se entrega a tiempo.
-     *  Etapa 31 (SI-28): con el reparto por productos (lo vigente) también se entrega a
+     *  Con el reparto por productos (lo vigente) también se entrega a
      *  tiempo, sin estrategia "urgentes": el planificador reparte según la capacidad. */
     @Test
     void entregasParcialesEvitanElColapsoPorCapacidad() {

@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lectura incremental de los archivos oficiales de ventas (Etapa 35, A22; SI-33).
+ * Lectura incremental de los archivos oficiales de ventas.
  *
  * Abre el archivo ventas.aaaamm.txt del mes de inicio y lee UNA línea por vez, solo cuando el
  * simulador pide los pedidos hasta cierto minuto. Guarda leída por adelantado una sola línea (para
@@ -45,8 +45,12 @@ final class LectorVentasIncremental implements FuentePedidos {
      * @param finMin   minuto final del horizonte (se leen los meses que lo cubren)
      */
     LectorVentasIncremental(YearMonth primero, double desdeMin, double finMin) {
-        if (!Files.exists(DatosOficiales.archivoVentas(primero)))
-            throw new IllegalArgumentException("No hay datos de ventas para " + primero + " (" + DatosOficiales.archivoVentas(primero) + ")");
+        this(primero, desdeMin, finMin, true);
+    }
+
+    /** Con exigirArchivo = false (operación día a día) se admite que el mes no tenga archivo de ventas: no llega ningún pedido del archivo. */
+    LectorVentasIncremental(YearMonth primero, double desdeMin, double finMin, boolean exigirArchivo) {
+        if (exigirArchivo) DatosOficiales.exigirVentas(primero);
         this.desdeMin = desdeMin;
         this.finMin = finMin;
         this.mes = primero;

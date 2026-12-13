@@ -1,6 +1,6 @@
 # Despliegue de la solución integrada (etapa 32)
 
-La solución es **un solo proceso Java** (`ServidorWeb`) que sirve el visualizador web y la API del planificador en el mismo puerto. No necesita base de datos ni dependencias externas: solo **Java 21** y la carpeta del proyecto, con `config/`, `juego_de_datos/` y `web/`.
+La solución es **un solo proceso Java** (`ServidorWeb`) que sirve el visualizador web y la API del planificador en el mismo puerto. No necesita base de datos ni dependencias externas: solo **Java 21** y la carpeta del proyecto, con `config/` y `web/`. Los datos se cargan desde el visualizador y quedan en `datos_cargados/`.
 
 ## 1. En una instancia AWS EC2 (respaldo)
 
@@ -118,6 +118,11 @@ server {
    tar -xzf ~/PaqRap_vm.tar.gz -C ~ && cd ~/PaqRap && chmod +x scripts/*.sh && sed -i 's/-Xmx3g/-Xmx1500m/' scripts/iniciar_servidor.sh && scripts/compilar.sh && sudo systemctl restart paqrap
    ```
    El `sed` hay que repetirlo, porque el paquete trae `iniciar_servidor.sh` con `-Xmx3g`. El reinicio corta las corridas en curso.
+3. **Desde la versión final v03** la solución no trae datos (indicación del profesor). Al descomprimir encima, las carpetas de datos de versiones anteriores quedan, así que hay que borrarlas. También hay que borrar los parámetros guardados, para que rija la flota nueva (28/52/64):
+   ```bash
+   rm -rf ~/PaqRap/juego_de_datos ~/PaqRap/datos && rm -f ~/PaqRap/config/sistema.properties && sudo systemctl restart paqrap
+   ```
+   Después, en el visualizador, **Carga de archivos**: ventas (varios meses a la vez), bloqueos y mantenimiento.
 
 **Avisos que no son errores:** `sudo: unable to resolve host 1inf54-982-5e` aparece porque la máquina no tiene su nombre en `/etc/hosts`. Se quita con `echo "127.0.1.1 1inf54-982-5e" | sudo tee -a /etc/hosts`.
 
@@ -147,13 +152,14 @@ Por eso **lo recomendado para esta entrega es servir todo desde la instancia AWS
 ## 5. Verificación rápida
 
 ```bash
-curl http://localhost:8080/api/datos       # {"desde":"2026-01","hasta":"2028-12"}
+curl http://localhost:8080/api/datos       # meses con ventas cargadas ({"desde":null,...} si no hay)
 curl http://localhost:8080/api/corridas    # estado de los tres escenarios
 ```
 
 En el visualizador:
-1. Elegir **Simulación 5 días**, luego **Iniciar**, y dejar la fecha sugerida (16/09/2026). Es una ventana de los datos oficiales que termina sin colapso.
-2. Abrir la misma dirección en un celular: se ve la misma corrida.
+1. **Carga de archivos**: las ventas, los bloqueos y el mantenimiento.
+2. Elegir **Simulación 5 días**, indicar la fecha e **Iniciar**. Ese dispositivo queda como operador.
+3. Abrir la misma dirección en otro dispositivo: se ve la misma corrida como espectador.
 
 ## 6. Parámetros (`config/parametros.properties`)
 
@@ -161,7 +167,8 @@ En el visualizador:
 |---|---|---|
 | `web.puerto` | 8080 | Puerto, si no se indica en la línea de comandos ni en `PORT` |
 | `web.carpeta` | `web` | Carpeta del visualizador |
-| `web.carpeta_ventas`, `web.carpeta_bloqueos`, `web.mantenimiento` | `juego_de_datos/...` | Datos oficiales |
+| `web.carpeta_ventas`, `web.carpeta_bloqueos`, `web.mantenimiento` | `juego_de_datos/...` | Datos de respaldo si no hay archivos cargados (no van en el entregable) |
+| `flota.autos`, `flota.motos`, `flota.bicicletas` | 28, 52, 64 | Flota por defecto de «Parámetros» |
 | `web.diaadia_dias` | 30 | Días que dura la operación día a día antes de cerrarse sola |
 | `web.factor_colapso` | 600 | Ritmo por defecto del escenario hasta el colapso (minutos simulados por minuto real) |
 | `sim5d.minutos_reales` | 60 | Minutos reales que toma la simulación de 5 días |

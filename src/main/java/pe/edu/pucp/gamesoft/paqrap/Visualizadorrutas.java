@@ -19,7 +19,10 @@ import java.util.List;
  *   Visualizadorrutas.guardarPNG(solucion, "AG", "03_genetico.png");
  *   Visualizadorrutas.mostrar(solucion, "AG");
  *
- * @author JL
+ * @author Jose
+ * @author John
+ * @author Kevin
+ * @author Miguel
  */
 public class Visualizadorrutas extends JPanel {
 
@@ -295,7 +298,7 @@ public class Visualizadorrutas extends JPanel {
         if (!s.pedidosSinAsignar.isEmpty()) System.out.println("  Sin asignar: " + s.pedidosSinAsignar);
     }
 
-    /** Curva de convergencia del mejor individuo por generación (R11), en dos
+    /** Curva de convergencia del mejor individuo por generación, en dos
      *  paneles: arriba H (entregas sin asignar + tarde) y abajo S (costo).
      *  Como el criterio es jerárquico (primero H, luego S), S puede SUBIR en
      *  una generación en la que baja H; por eso se grafican ambos. */

@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** Etapa 22: cambios para cumplir los 5 días sin colapso (tolerancia en el límite y holgura de seguridad). */
+/** Cambios para cumplir los 5 días sin colapso (tolerancia en el límite y holgura de seguridad). */
 class CincoDiasTest {
 
     @AfterEach

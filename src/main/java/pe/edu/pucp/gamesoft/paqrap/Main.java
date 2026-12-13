@@ -10,6 +10,14 @@ import java.util.List;
  * como se describen en el apartado 4 del ISA. Sirve para verificar que
  * ambos algoritmos producen soluciones factibles y para explicar su
  * funcionamiento con un ejemplo trazable a mano.
+ *
+ * PaqRap - 1INF54 Proyecto de Diseño y Desarrollo de Software (PUCP), equipo Eq5E.
+ * Integrantes: Jose, John, Kevin y Miguel.
+ *
+ * @author Jose
+ * @author John
+ * @author Kevin
+ * @author Miguel
  */
 public class Main {
 
@@ -67,7 +75,7 @@ public class Main {
     }
 
     /** Un objeto por algoritmo para toda la demostración: I1 e I2 siguen la misma
-     *  secuencia aleatoria (semillas por defecto 7 y 11), como antes de la Etapa 24. */
+     *  secuencia aleatoria (semillas por defecto 7 y 11). */
     private static final BusquedaTabu TABU = new BusquedaTabu();
     private static final AlgoritmoGenetico AG = new AlgoritmoGenetico();
 

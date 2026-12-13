@@ -11,7 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Etapa 23 (SI-23): hora límite efectiva cuando el destino se bloquea antes del plazo y hasta después. */
+/** Hora límite efectiva cuando el destino se bloquea antes del plazo y hasta después. */
 class LimiteEfectivoTest {
 
     @TempDir

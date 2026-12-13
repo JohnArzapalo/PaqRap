@@ -79,7 +79,7 @@ class LectorPedidos {
     }
 
     /**
-     * Una línea del archivo (Etapa 35: también la usa LectorVentasIncremental, que lee de a una).
+     * Una línea del archivo (también la usa LectorVentasIncremental, que lee de a una).
      * Devuelve null si está vacía o tiene formato inválido (en ese caso avisa y se omite).
      */
     static Registro leerLinea(String linea, int nroLinea) {

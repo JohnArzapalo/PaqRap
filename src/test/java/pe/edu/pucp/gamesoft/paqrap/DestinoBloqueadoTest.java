@@ -14,7 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Etapa 17: regla configurable para destinos bloqueados (red.destino_bloqueado). */
+/** Regla configurable para destinos bloqueados (red.destino_bloqueado). */
 class DestinoBloqueadoTest {
 
     @TempDir
@@ -87,6 +87,35 @@ class DestinoBloqueadoTest {
         assertEquals(1, r2.pedidosInentregablesBloqueo);
         assertEquals(1, r2.pedidosEntregados);   // C se entrega; B no cuenta
         assertEquals(100.0, r2.pctPedidosEnPlazo(), 1e-9);
+    }
+
+    /**
+     * NO_EVALUABLE también excluye el pedido cuyo destino se bloquea antes de que nadie pueda llegar y sigue
+     * bloqueado en la hora límite. (10,5) está a 26 km del central (0.65 h a 40 km/h): con el bloqueo desde
+     * las 00:30 es imposible; desde las 01:00 se puede llegar antes y el pedido sigue contando.
+     */
+    @Test
+    void noEvaluableExcluyeElPedidoQueNadiePuedeAlcanzarAntesDelBloqueo() throws IOException {
+        assumeTrue(TipoUnidad.AUTO.velocidadPromedio == 40.0);
+        List<UnidadTransporte> flota = List.of(new UnidadTransporte("TA01", TipoUnidad.AUTO));
+        for (String inicio : new String[]{"00h30m", "01h00m"}) {
+            Path f = carpeta.resolve("muro" + inicio + ".bloqueadas");
+            Files.writeString(f, "01d" + inicio + "-01d10h00m:10,0,10,9\n", StandardCharsets.UTF_8);
+            List<Pedido> pedidos = List.of(new Pedido("B", "B", 10, 5, 3, 4, 0.0));
+            Simulador.Config c = SimuladorTest.config(60);
+            c.mapa = MapaVial.leer(f.toString());
+            c.horizonteMin = 600;
+            c.reglaDestino = Contexto.ReglaDestino.NO_EVALUABLE;
+            Simulador.Resultado r = Simulador.simular(pedidos, flota, Planificador.tabu(8), c);
+            assertTrue(r.censurada, inicio + ": sin colapso");
+            if (inicio.equals("00h30m")) {
+                assertEquals(1, r.pedidosInentregablesBloqueo, "imposible: se excluye");
+                assertEquals(0, r.pedidosEntregados);
+            } else {
+                assertEquals(0, r.pedidosInentregablesBloqueo, "alcanzable: sigue contando");
+                assertEquals(1, r.pedidosEntregados);
+            }
+        }
     }
 
     /** 17.2: el generador no ubica pedidos en nodos bloqueados durante toda su ventana. */
