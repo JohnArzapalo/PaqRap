@@ -12,8 +12,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Carga de archivos desde el visualizador, en la opción «Carga de archivos» (Etapa 38, SI-37; indicación del
- * profesor, 14-nov-2026): para correr en otra fecha se cargan antes los archivos y luego solo se inicia la
+ * Carga de archivos desde el visualizador, en la opción «Carga de archivos»:
+ * para correr en otra fecha se cargan antes los archivos y luego solo se inicia la
  * simulación. Se cargan las ventas y los bloqueos de un mes y el mantenimiento preventivo, en el formato del
  * profesor.
  *

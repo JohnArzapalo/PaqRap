@@ -46,7 +46,7 @@ final class GeneradorCarga {
     }
 
     /**
-     * Igual que el anterior; si excluirBloqueados no es null (Etapa 17.2, SOLO con
+     * Igual que el anterior; si excluirBloqueados no es null (SOLO con
      * datos sintéticos), descarta los pedidos sorteados cuyo destino queda
      * bloqueado durante TODA su ventana [registro, hora límite] y sortea otro.
      * @return pedidos descartados

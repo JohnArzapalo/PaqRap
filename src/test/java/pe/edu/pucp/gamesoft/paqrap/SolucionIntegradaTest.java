@@ -10,7 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** Etapa 32: lo que necesita la solución integrada (planificador + visualizador web). */
+/** Lo que necesita la solución integrada (planificador + visualizador web). */
 class SolucionIntegradaTest {
 
     @AfterEach
@@ -37,9 +37,9 @@ class SolucionIntegradaTest {
 
     /**
      * Pedido de 4 h registrado a los 30 min en (30,14), a 3 km del central; su destino se
-     * bloquea de la hora 1 a la 6, así que hay que entregar antes de la hora 1 (SI-23).
+     * bloquea de la hora 1 a la 6, así que hay que entregar antes de la hora 1.
      * Sin replanificar al llegar, entra al plan en la hora 1 (Sa = 60 min) y ya no alcanza.
-     * Con la replanificación por pedido urgente (Etapa 32) se planifica a los 30 min y llega a tiempo.
+     * Con la replanificación por pedido urgente se planifica a los 30 min y llega a tiempo.
      */
     @Test
     void pedidoUrgentePorBloqueoSeReplanificaAlLlegar() {

@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Etapa 19.5: validador de archivos de entrada. */
+/** Validador de archivos de entrada. */
 class ValidadorEntradasTest {
 
     @TempDir
@@ -50,9 +50,10 @@ class ValidadorEntradasTest {
 
     @Test
     void mantenimientoDetectaUnidadesInexistentes() throws IOException {
+        // TA11 existe en la flota nueva (28 autos); TA00 no es un código válido y la fecha de la tercera está mal
         ValidadorEntradas.Informe inf = ValidadorEntradas.validarMantenimiento(archivo("mant.preventivo",
-                "20260905:TA03\n20260905:TA11\n2026095:TM01\n"));
-        assertEquals(1, inf.validas);
+                "20260905:TA03\n20260905:TA11\n20260905:TA00\n2026095:TM01\n"));
+        assertEquals(2, inf.validas);
         assertEquals(2, inf.errores.size());
     }
 

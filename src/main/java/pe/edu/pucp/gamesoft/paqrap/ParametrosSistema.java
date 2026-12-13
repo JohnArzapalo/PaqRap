@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
- * Parámetros del sistema que se ajustan desde el visualizador, en la opción «Parámetros» (Etapa 38, SI-36;
- * indicación del profesor, 14-nov-2026): la flota, el ritmo de cada escenario y los umbrales del semáforo.
+ * Parámetros del sistema que se ajustan desde el visualizador, en la opción «Parámetros»:
+ * la flota, el ritmo de cada escenario y los umbrales del semáforo.
  * Se configuran una vez y valen para todas las corridas y todos los navegadores; por eso la pantalla de
  * inicio de cada escenario solo pide la fecha y la hora.
  *
@@ -27,8 +27,13 @@ final class ParametrosSistema {
 
     private static ParametrosSistema vigentes;
 
-    int autos = 10, motos = 15, bicicletas = 12;
-    /** Semáforo de llenado de unidades y almacenes (SI-31): bajo < llenadoBajo ≤ medio < llenadoAlto ≤ alto. */
+    /** Máximo de unidades por tipo: los códigos llevan dos dígitos (TA01 a TA99). */
+    static final int MAX_POR_TIPO = 99;
+
+    /** Flota por defecto: la del juego de datos vigente (28 autos, 52 motos y 64 bicicletas). */
+    int autos = (int) Parametros.entero("flota.autos", 28), motos = (int) Parametros.entero("flota.motos", 52),
+            bicicletas = (int) Parametros.entero("flota.bicicletas", 64);
+    /** Semáforo de llenado de unidades y almacenes: bajo < llenadoBajo ≤ medio < llenadoAlto ≤ alto. */
     int llenadoBajo = 40, llenadoAlto = 75;
     /** Semáforo de los pedidos: holgura (min) desde la que el pedido está en verde o en ámbar. */
     int holguraVerde = 120, holguraAmbar = 60;
@@ -84,7 +89,8 @@ final class ParametrosSistema {
     /** Las mismas reglas que pedía el formulario de inicio, más el límite del ritmo frente a Ta. */
     void validar() {
         for (int n : new int[]{autos, motos, bicicletas})
-            if (n < 0 || n > 30) throw new IllegalArgumentException("Cada tipo de unidad debe tener entre 0 y 30 unidades");
+            if (n < 0 || n > MAX_POR_TIPO)
+                throw new IllegalArgumentException("Cada tipo de unidad debe tener entre 0 y " + MAX_POR_TIPO + " unidades");
         if (autos + motos + bicicletas == 0) throw new IllegalArgumentException("La flota está vacía");
         if (!(llenadoBajo >= 1 && llenadoBajo < llenadoAlto && llenadoAlto <= 100))
             throw new IllegalArgumentException("Los límites de llenado deben cumplir 1 ≤ bajo < alto ≤ 100");
@@ -142,7 +148,7 @@ final class ParametrosSistema {
         pr.setProperty("ritmo_DIA_A_DIA", "" + ritmoDiaADia);
         if (ruta.getParent() != null) Files.createDirectories(ruta.getParent());
         try (Writer w = Files.newBufferedWriter(ruta, StandardCharsets.UTF_8)) {
-            pr.store(w, "Parámetros del sistema (opción «Parámetros» del visualizador, etapa 38)");
+            pr.store(w, "Parámetros del sistema (opción «Parámetros» del visualizador)");
         }
     }
 

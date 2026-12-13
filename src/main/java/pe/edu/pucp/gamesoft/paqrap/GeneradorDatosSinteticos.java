@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Random;
 
 /**
- * Genera los datos SINTÉTICOS de un mes (Etapa 8.2), mientras no estén los
+ * Genera los datos SINTÉTICOS de un mes, mientras no estén los
  * archivos oficiales. Parámetros documentados en docs/datos_sinteticos.md.
  *
  *   java ... GeneradorDatosSinteticos [carpetaDatos]
@@ -25,8 +25,6 @@ import java.util.Random;
  *   horizontales/verticales, de 2 a 12 h, que nunca bloquean un almacén ni
  *   dejan un nodo libre inalcanzable (se verifica con BFS contra todos los
  *   bloqueos que se superponen en el tiempo).
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-13 (datos sintéticos, siempre marcados).
  */
 final class GeneradorDatosSinteticos {
 

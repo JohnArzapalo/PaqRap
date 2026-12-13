@@ -16,8 +16,6 @@ import java.util.Map;
  *
  * Base de tiempo: la hora 0 relativa es el instante de planificación
  * (instanteBaseH, en horas absolutas desde el día 1 00:00).
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-02 (ventana del tramo), SI-03 (espera en destino bloqueado), SI-06 (alimentación), SI-14 (nodo vecino), SI-16 (penalidad de estabilidad), SI-19 (contexto por hilo), SI-23 (hora límite efectiva).
  */
 final class Contexto {
 
@@ -61,9 +59,9 @@ final class Contexto {
     }
 
     /**
-     * Qué hacer si el destino de una entrega está bloqueado (Etapa 17; pregunta 11 al profesor):
+     * Qué hacer si el destino de una entrega está bloqueado:
      *  - ESPERAR: la entrega se hace cuando el nodo se desbloquea (comportamiento original).
-     *  - NODO_VECINO: la entrega se hace desde el nodo adyacente no bloqueado más cercano (SI-14).
+     *  - NODO_VECINO: la entrega se hace desde el nodo adyacente no bloqueado más cercano.
      *  - NO_EVALUABLE: igual que ESPERAR al planificar, pero el Simulador marca como
      *    "inentregable por bloqueo" el pedido cuyo destino está bloqueado desde su registro
      *    hasta su hora límite, lo excluye del criterio de colapso y lo cuenta aparte.
@@ -89,7 +87,7 @@ final class Contexto {
     /** Plan vigente reparado con los pedidos nuevos insertados (punto de partida de Tabú y siembra del AG). */
     Solucion planBase = null;
     /**
-     * Estabilidad (Etapa 18; P6 "replanificar, no volver a planificar"): unidad a la
+     * Estabilidad (P6 "replanificar, no volver a planificar"): unidad a la
      * que el plan vigente asignaba cada entrega (id -> código). Si no es null, cada
      * entrega que el plan nuevo pone en OTRA unidad cuesta penalidadCambio soles, que
      * se suman a S (nunca a H: no se sacrifican plazos). La usan ambos algoritmos,
@@ -98,10 +96,10 @@ final class Contexto {
     Map<String, String> asignacionVigente = null;
     double penalidadCambio = Parametros.decimal("estabilidad.penalidad_por_cambio", 16);
     /**
-     * Reparto por productos (Etapa 31, SI-28; indicación del profesor): las unidades
+     * Reparto por productos: las unidades
      * entregan productos, no pedidos. Con "si", una entrega en almacén puede repartirse
      * entre varias unidades: una lleva n productos y otra el resto. Con "no", cada
-     * entrega va entera en una sola unidad (comportamiento hasta la etapa 30).
+     * entrega va entera en una sola unidad.
      */
     boolean reparto = Parametros.texto("reparto.productos", "si").equalsIgnoreCase("si");
     /** Partes creadas al repartir; el simulador lo conserva entre ciclos para que los ids no se repitan. */
@@ -112,7 +110,7 @@ final class Contexto {
         return p.idOriginal + "+" + (++partesCreadas);
     }
     /**
-     * Holgura de seguridad (Etapa 22, SI-20): una entrega que el plan hace llegar A TIEMPO
+     * Holgura de seguridad: una entrega que el plan hace llegar A TIEMPO
      * pero con menos de holguraH horas de margen paga penalidadHolgura soles por cada hora
      * que le falta de margen. Va a S, nunca a H: no cambia qué es "tarde", solo hace que,
      * entre planes sin tardanzas, se prefieran los que no dejan entregas al filo del plazo
@@ -122,7 +120,7 @@ final class Contexto {
     double holguraH = Parametros.decimal("plan.holgura_min", 60) / 60.0;
     double penalidadHolgura = Parametros.decimal("plan.penalidad_holgura", 200);
     /**
-     * Velocidades cambiadas en caliente en ESTA simulación (P16; Etapa 24). Un tipo que
+     * Velocidades cambiadas en caliente en ESTA simulación (P16). Un tipo que
      * no aparece usa su velocidad configurada (TipoUnidad.velocidadPromedio). Antes el
      * cambio modificaba el enum y afectaba a todas las simulaciones del proceso.
      */
@@ -140,9 +138,8 @@ final class Contexto {
         almacenes.add(new AlmacenPlan(Compartido.ALMACEN_CENTRAL, Double.POSITIVE_INFINITY));
     }
 
-    /** Contexto vigente POR HILO (Etapa 21): cada simulación corre en su hilo y el
-     *  planificador se ejecuta en ese mismo hilo, así dos simulaciones no se pisan.
-     *  (Desde la etapa 24 los algoritmos tampoco tienen estado estático: SI-19 superado.) */
+    /** Contexto vigente POR HILO: cada simulación corre en su hilo y el
+     *  planificador se ejecuta en ese mismo hilo, así dos simulaciones no se pisan. */
     private static final ThreadLocal<Contexto> ACTUAL = ThreadLocal.withInitial(Contexto::new);
 
     static Contexto actual() {
@@ -201,7 +198,7 @@ final class Contexto {
     }
 
     /**
-     * Hora límite efectiva (relativa) del pedido (Etapa 23, SI-23): su hora límite, salvo
+     * Hora límite efectiva (relativa) del pedido: su hora límite, salvo
      * que el destino esté bloqueado en ella por un bloqueo que dura más allá; entonces es el
      * inicio de ese bloqueo (MapaVial.limiteEfectivo). Llegar en [efectiva, límite] obliga a
      * esperar el desbloqueo y la entrega sale tarde. Con NODO_VECINO no se espera en el destino,
@@ -220,7 +217,7 @@ final class Contexto {
     /**
      * Nodo desde el que se hace una entrega en (x, y) saliendo de (px, py) en t.
      * Con NODO_VECINO, si el destino está bloqueado al salir o al llegar (estimado),
-     * se usa el nodo adyacente no bloqueado más cercano por la red (SI-14); en
+     * se usa el nodo adyacente no bloqueado más cercano por la red; en
      * otro caso, el propio destino.
      */
     int[] puntoDeEntrega(int px, int py, int x, int y, double tRelH, double v) {
@@ -250,7 +247,7 @@ final class Contexto {
     }
 
     /** Hora absoluta en que termina una actividad de duracionH que empieza en inicioH,
-     *  sumando 1 h por cada parada de alimentación (03, 11 y 19 h) que caiga en medio (SI-06). */
+     *  sumando 1 h por cada parada de alimentación (03, 11 y 19 h) que caiga en medio. */
     static double finConAlimentacion(double inicioH, double duracionH) {
         double fin = inicioH + duracionH;
         double comida = Math.ceil((inicioH - 3) / 8.0) * 8 + 3;   // primera de 03, 11, 19 h >= inicio

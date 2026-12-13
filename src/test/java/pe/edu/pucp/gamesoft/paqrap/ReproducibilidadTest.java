@@ -11,8 +11,8 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** R6: en el modo por evaluaciones, la misma semilla da exactamente la misma solución.
- *  Etapa 24: sin estado estático, también en simulaciones que corren en paralelo. */
+/** En el modo por evaluaciones, la misma semilla da exactamente la misma solución.
+ *  Sin estado estático, también en simulaciones que corren en paralelo. */
 class ReproducibilidadTest {
 
     @AfterEach
@@ -26,7 +26,7 @@ class ReproducibilidadTest {
         List<UnidadTransporte> flota = Experimento.flotaOficial();
 
         // Cada corrida con su propio contexto, como en el simulador: los ids de las
-        // partes del reparto por productos (SI-28) se numeran desde cero en cada una
+        // partes del reparto por productos se numeran desde cero en cada una
         Contexto.restablecer();
         BusquedaTabu ta = new BusquedaTabu(1001);
         Solucion a = ta.ejecutarDesdeCero(ped, flota, 0, 20_000, 8, Integer.MAX_VALUE);
@@ -60,7 +60,7 @@ class ReproducibilidadTest {
         assertEquals(ga.ultimasGeneraciones, gb.ultimasGeneraciones);
     }
 
-    // ===================== Etapa 24: simulaciones en paralelo =====================
+    // ===================== Simulaciones en paralelo =====================
 
     /** 12 pedidos en 3 horas, repartidos por el mapa, con plazos de 4 a 36 h. */
     private static List<Pedido> pedidos() {
@@ -100,8 +100,7 @@ class ReproducibilidadTest {
 
     /**
      * Cuatro simulaciones a la vez (Tabú, AG, Tabú, AG), cada una en su hilo, dan
-     * exactamente el mismo resultado que corridas una tras otra. Antes de la Etapa 24
-     * compartían el generador aleatorio y los contadores estáticos de los algoritmos.
+     * exactamente el mismo resultado que corridas una tras otra.
      */
     @Test
     void simulacionesEnParaleloDanLoMismoQueEnSerie() throws Exception {

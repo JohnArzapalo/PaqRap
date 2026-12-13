@@ -77,7 +77,7 @@ class Movimiento {
         return new Movimiento();
     }
 
-    /** Reparto (SI-28): productos del pedido original pasan de uOrigen a uDestino
+    /** Reparto: productos del pedido original pasan de uOrigen a uDestino
      *  (al dividir o al unir partes). Es tabú si lleva productos de ese pedido a
      *  una unidad de la que salieron hace poco; al aceptarlo se prohíbe que
      *  vuelvan a uOrigen. El atributo es el pedido original, no la parte, porque

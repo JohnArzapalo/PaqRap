@@ -9,7 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 27: el AG respeta su presupuesto dentro de la generación, no solo al terminarla.
+ * El AG respeta su presupuesto dentro de la generación, no solo al terminarla.
  * Antes, con cargas altas, usaba 2.75 s de media con Ta = 2 s (más cómputo que Tabú).
  */
 class PresupuestoAgTest {

@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lo que el Simulador necesita de un algoritmo de planificación (Etapa 11.2).
+ * Lo que el Simulador necesita de un algoritmo de planificación.
  *
  * En cada ciclo recibe el estado completo (EstadoPlanificacion):
  *  - el instante actual (contexto.instanteBaseH) y la base de tiempo: la hora
@@ -62,7 +62,7 @@ interface Planificador {
 
     /** Búsqueda Tabú: parte del plan vigente reparado (o de C&W en el primer
      *  ciclo) y usa todo el presupuesto (sin corte por estancamiento).
-     *  Cada llamada crea su propio objeto con la semilla del ciclo (Etapa 24). */
+     *  Cada llamada crea su propio objeto con la semilla del ciclo. */
     static Planificador tabu(int duracionTabu) {
         return e -> {
             Contexto.usar(e.contexto);
@@ -75,7 +75,7 @@ interface Planificador {
 
     /** Algoritmo Genético + Split con estado (+ búsqueda local memética), con
      *  población sembrada desde el plan vigente. Cada llamada crea su propio
-     *  objeto con la semilla del ciclo (Etapa 24). */
+     *  objeto con la semilla del ciclo. */
     static Planificador genetico(int poblacion) {
         return e -> {
             Contexto.usar(e.contexto);

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 33 (SI-30): planificación por bloques con adelanto. Cada bloque se planifica antes de
+ * Planificación por bloques con adelanto. Cada bloque se planifica antes de
  * que empiece, sobre el estado proyectado a su inicio. Las pruebas fijan bloques de 2 h con 1 h
  * de adelanto (no el valor por defecto, 1 h y 30 min): con márgenes amplios los casos son más claros.
  */
@@ -88,8 +88,8 @@ class BloquesTest {
     }
 
     /** Un pedido de 4 h registrado a los 61 min cuyo destino se bloquea de las 2.5 h a las 8 h
-     *  debe entregarse antes de las 2.5 h (SI-23). Al empezar el bloque de las 2 h le quedarían
-     *  30 min: es urgente y replanifica al llegar (vía de excepción, pregunta 18). */
+     *  debe entregarse antes de las 2.5 h. Al empezar el bloque de las 2 h le quedarían
+     *  30 min: es urgente y replanifica al llegar (vía de excepción). */
     @Test
     void unPedidoUrgenteRompeElBloque() {
         List<Pedido> ps = List.of(new Pedido("A", "A", 30, 20, 5, 36, 0.0),
@@ -130,7 +130,7 @@ class BloquesTest {
                 .mapToDouble(e -> e.min).findFirst().orElseThrow();
     }
 
-    /** Etapa 35 (Tarea 6, SI-35): en la operación día a día también se planifica por bloques. Un pedido normal
+    /** En la operación día a día también se planifica por bloques. Un pedido normal
      *  que registra el operador a la hora 1 no replanifica en el instante: entra al plan del bloque de las 2 h.
      *  Uno urgente (plazo de 2 h: al empezar el bloque le quedaría 1 h) sí replanifica al llegar. */
     @Test
@@ -213,7 +213,7 @@ class BloquesTest {
         return r;
     }
 
-    /** Etapa 35 (SI-34, decisión del equipo): en la web, una unidad que queda sin ruta vuelve al almacén más
+    /** En la web, una unidad que queda sin ruta vuelve al almacén más
      *  cercano con stock. Sin esa opción (experimento), el plan siguiente cancelaba su regreso y quedaba
      *  detenida a mitad de camino. Un día después del último pedido, con la opción, todas están en un almacén. */
     @Test

@@ -83,7 +83,7 @@ class AlgoritmosTest {
         assertTrue(aplicados > 100);
     }
 
-    /** Tabú puede insertar entregas sin asignar en unidades libres (R3). */
+    /** Tabú puede insertar entregas sin asignar en unidades libres. */
     @Test
     void tabuInsertaPedidosSinAsignarEnUnidadesLibres() {
         List<Pedido> ped = Instancias.mainI1();

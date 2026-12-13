@@ -671,3 +671,46 @@ En la reunión del 14-nov-2026 (1 h 05 min, grabada; la transcripción la tiene 
 | ¿Llevar los tiempos del tablero a una subsección de Resumen? | No: el profesor pidió expresamente que no estén en el panel lateral sino en un control flotante que se mueva y se pliegue (reunión del 14-nov, minuto 33) |
 
 Verificado con una SIM_5D local desde el 16/09/2026 a 1600 × 900: con el tablero en su lugar y arrastrado a la izquierda, abrir y cerrar el panel nunca deja la retícula debajo del tablero; tras un zoom, la vista no se mueve; Encuadrar vuelve al modo automático.
+
+## Etapa 39: entregable final (sol.final.v02)
+
+- **Comentarios del código depurados** (`src/`, `web/index.html` y `config/parametros.properties`): se quitaron las referencias internas al historial de desarrollo que no explican el código (números de etapa, supuestos SI-nn, criterios del formulario de evaluación y de la hoja «Guía», notas «antes/ahora») y las líneas «Supuestos (docs/propuesta_cambios_IEN.md)» del Javadoc. Se conservan los comentarios que explican qué hace cada clase y método, los algoritmos y las reglas del problema. La trazabilidad de los supuestos sigue en `docs/propuesta_cambios_IEN.md`.
+- **Integrantes en el código:** `PaqRap` (antes, la plantilla de NetBeans), `ServidorWeb` (clase principal) y `Main` llevan los nombres del equipo (Jose, John, Kevin y Miguel); el servidor los muestra al iniciar.
+- Sin cambios de comportamiento: las 124 pruebas pasan con `mvn -o test`.
+- Entregable: `sol.final.v02/sol_final_v02.zip`, generado con `git archive` desde el estado de esta etapa, sin los archivos internos del repositorio ni los ZIP de entregas anteriores.
+
+## Etapa 40: versión final v03 (flota y juego de datos nuevos, sin datos precargados, operador y espectadores)
+
+Correo del profesor del 27-nov-2026: la flota pasa a 28 autos, 52 motos y 64 bicicletas (capacidad 1 344 productos); hay ventas nuevas de 2026-01 a 2030-12 y el juego anterior vale para fechas anteriores al 20-dic-2026. Indicaciones del 25-nov: la solución final no trae datos (se cargan en los bloques A y B de la hoja de evaluación). Pedido del equipo: solo el dispositivo que inicia una corrida la opera.
+
+| Cambio | Qué se hizo |
+|---|---|
+| Flota nueva (SI-38) | Valores por defecto 28/52/64 en «Parámetros» (`flota.*`); hasta 99 unidades por tipo (antes 30) en el servidor y el formulario |
+| Mantenimiento | Se valida por formato (TA, TM o TB y dos dígitos), no contra la flota de 10/15/12: el archivo nuevo (144 registros) se carga sin errores; una unidad fuera de la flota vigente solo se avisa |
+| Sin datos precargados (SI-39) | El ZIP y la VM no llevan `juego_de_datos/` ni `datos/`. Sin ventas del mes, SIM_5D y COLAPSO piden cargarlas en «Carga de archivos»; el día a día arranca sin archivo de ventas |
+| Carga de archivos | Varios archivos a la vez; el mes sale del nombre (ventas.aaaamm.txt, bloqueo.aamm.txt). Fecha sugerida: el primer mes con ventas si la sugerida no está cargada |
+| Operador y espectadores (SI-40) | Al iniciar, el servidor entrega una clave solo a ese dispositivo (se guarda en el navegador). Registrar pedidos o averías, cambiar velocidades y finalizar exigen la clave (403 sin ella). Los demás ven «Espectador»: sin acciones, con filtros. Parámetros y archivos solo sin corridas en ejecución (409). Se quitó el botón «Rol: Control/Observador» |
+| Pedido imposible por bloqueo (SI-41) | Con `no_evaluable` también se excluye el pedido cuyo destino se bloquea antes de que se pueda llegar desde el almacén más cercano a la mayor velocidad. Las ventas nuevas con los bloqueos anteriores traen 2 en 28 meses |
+
+**Pruebas:** `FlotaYRolesTest` (6) y una nueva en `DestinoBloqueadoTest`; se ajustaron 3 que suponían la flota anterior. **131 pruebas, todas pasan.**
+
+**SIM_5D sin espera con la configuración de la web** (bloques de 1 h, adelanto de 30 min, Tabú con 7.5 s por bloque, 28/52/64, ventas nuevas, bloqueos del juego anterior, mantenimiento nuevo; `-Xmx1500m`). Carga = productos por día / C_max teórico (5 536):
+
+| Inicio | Carga | Resultado |
+|---|---|---|
+| 16/09/2026 | 15 % | 5 días sin colapso, 100 % en plazo |
+| 20/12/2026 | 21 % | 5 días sin colapso, 100 % en plazo |
+| 10/03/2027 14:30 | 27 % | 5 días sin colapso, 100 % en plazo |
+| 01/06/2027 | 33 % | 5 días sin colapso, 100 % en plazo |
+| 15/08/2027 | 39 % | 5 días sin colapso, 100 % en plazo |
+| 20/12/2027 | 47 % | 5 días sin colapso, 100 % en plazo (sin SI-41, colapso a las 36 h por c4222) |
+| 01/06/2028 | 61 % | 5 días sin colapso, 100 % en plazo |
+| 15/08/2028 | 65 % | 5 días sin colapso, 100 % en plazo (sin SI-41, colapso a las 88 h por c7243) |
+| 20/12/2028 | 76 % | colapso a las 46 h (llegada tardía) |
+| 01/06/2029 | 90 % | colapso a las 68 h; **con 12 s por bloque, 5 días sin colapso** |
+| 15/06/2030 08:00 | 121 % | colapso a las 49 h |
+| 20/12/2030 | 138 % | colapso a las 31 h |
+
+- En todas: 0 bloques tardíos y 0 saltos. Hasta el colapso desde el 01/01/2027: 30 días sin colapso (tope). Para la demostración del colapso se sugiere el 01/06/2029 (unas 68 h).
+- El presupuesto por bloque (`bloque.fraccion_ta`, `bloque.ta_max_ms`) se deja en 7.5 s por la VM de 2 núcleos; con más carga, más tiempo ayuda.
+- **Verificado en Chromium** con el paquete v03 descomprimido (sin datos): sin ventas, la SIM_5D pide cargarlas; carga de ventas y bloqueos de dic-2026 a feb-2027 y del mantenimiento; SIM_5D desde el 20/12/2026 en tiempo real con 144 unidades; operador con Finalizar y avería (TA02); espectador sin acciones ni formulario de registro de pedidos; 403 sin clave y 409 en Parámetros con la corrida en marcha. **La SIM_5D web terminó los 5 días en 60 min reales sin colapso** (reporte: 448 entregas, 100 % en plazo, 1 avería), con otras cinco simulaciones ocupando la CPU. Día a día sin ventas del mes: arranca y el operador registra un pedido. Hasta el colapso en la web: ×600 exacto, sin pausas.

@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
  *   --salida res_pc1.csv --max-evaluaciones 0 --busqueda-local si|no
  *   Solo modo estático:   --instancias I1,I2 --ventanas 1d08h00m/1,1d09h30m/1
  *   Solo modo simulación: --niveles BAJA,MEDIA,ALTA --sa 60
- *     --bloque 120 --adelanto 60 (Etapa 33: planificación por bloques con adelanto en vez de cada Sa)
+ *     --bloque 120 --adelanto 60 (planificación por bloques con adelanto en vez de cada Sa)
  *     --escenario EXPERIMENTO|SIM_5D|COLAPSO|DIA_A_DIA (implica --modo simulacion)
  *     --bloqueos archivo.bloqueadas|no --averias si|no --archivo-averias f.txt
  *     --mantenimiento mant.preventivo --parciales ninguna|urgentes
@@ -45,13 +45,13 @@ import java.util.regex.Pattern;
  *     --destino-bloqueado esperar|nodo_vecino|no_evaluable --excluir-destinos-bloqueados si|no
  *     --penalidad-estabilidad soles (por entrega que cambia de unidad; 0 = sin penalidad)
  *     --calibrar-evaluaciones si (fija un tope de evaluaciones por algoritmo equivalente a Ta)
- *     --hilos N (corridas simultáneas en este proceso; 1 por defecto; Etapa 24)
- *     --semilla-base S (la réplica r usa la semilla S + r en los algoritmos; 1000 por defecto; Etapa 29)
- *     --situaciones por_replica|por_nivel|ventanas (muestra por réplica, por nivel, o ventanas reales; Etapas 25 y 28)
+ *     --hilos N (corridas simultáneas en este proceso; 1 por defecto)
+ *     --semilla-base S (la réplica r usa la semilla S + r en los algoritmos; 1000 por defecto)
+ *     --situaciones por_replica|por_nivel|ventanas (muestra por réplica, por nivel, o ventanas reales)
  *     --carpeta-ventas DIR --carpeta-bloqueos DIR --meses 202609-202812 (ventanas reales de los archivos mensuales)
  *       o --meses BAJA=202609-202610,MEDIA=202611-202612,ALTA=202701-202702 (un nivel por grupo de meses);
  *       --paso-ventana N (días entre inicios de ventanas; 5 por defecto)
- *     --cargas NOMBRE=fraccion,... (niveles a medida, p. ej. C100=1.0,C120=1.2; Etapa 25)
+ *     --cargas NOMBRE=fraccion,... (niveles a medida, p. ej. C100=1.0,C120=1.2)
  *
  * Los valores por defecto salen de config/parametros.properties.
  *
@@ -86,7 +86,7 @@ public class Experimento {
     static boolean TA_EXPLICITO = false;
     static Set<String> FILTRO_NIVELES = null;      // null = todos (modo simulación)
     static Double SA_MIN = null;                   // null = simulacion.sa_min
-    /** Etapa 33 (SI-30): minutos simulados por bloque (null o 0 = replanificación periódica cada Sa) y adelanto. */
+    /** Minutos simulados por bloque (null o 0 = replanificación periódica cada Sa) y adelanto. */
     static Double BLOQUE_MIN = null, ADELANTO_MIN = null;
     /** true si se pasó --archivo (o el posicional); si no, la simulación usa el archivo sintético del mes. */
     static boolean ARCHIVO_EXPLICITO = false;
@@ -131,7 +131,7 @@ public class Experimento {
                     Integer.parseInt(m.group(3)), Double.parseDouble(m.group(4)), t.trim());
         }
 
-        /** Lee la lista y verifica que las ventanas no se superpongan (R8, R9). */
+        /** Lee la lista y verifica que las ventanas no se superpongan. */
         static List<Ventana> leerLista(String lista) {
             List<Ventana> v = new ArrayList<>();
             for (String t : lista.split(",")) if (!t.isBlank()) v.add(leer(t));
@@ -372,7 +372,7 @@ public class Experimento {
 
     /** Una corrida = un algoritmo, una instancia, una semilla, el mismo presupuesto Ta.
      *  Tabú construye su solución inicial (C&W) DENTRO de su Ta, igual que el AG
-     *  crea y evalúa su población inicial dentro del suyo (R10). */
+     *  crea y evalúa su población inicial dentro del suyo. */
     private static Resultado ejecutarCorrida(Corrida c, List<UnidadTransporte> flota) {
         Resultado r = new Resultado();
         if (c.algoritmo.equals("TABU")) {

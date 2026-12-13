@@ -11,7 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 35 (A22, SI-33; docs/diseno/propuesta_lectura_incremental.md): los pedidos se leen por partes,
+ * Lectura incremental (docs/diseno/propuesta_lectura_incremental.md): los pedidos se leen por partes,
  * línea a línea, solo hasta el próximo bloque. Debe dar EXACTAMENTE lo mismo que la lectura completa.
  */
 class LecturaIncrementalTest {

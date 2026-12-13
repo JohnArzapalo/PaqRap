@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Etapa 12.6, con el ejemplo del profesor. E: 8 paquetes en (57,14), a 30 km
+ * Ejemplo del profesor. E: 8 paquetes en (57,14), a 30 km
  * al este del central, plazo 3 h (180 min). Al inicio solo la moto TM01 está
  * disponible (el auto TA01 está en mantenimiento hasta el minuto 30), así que
  * la moto lleva E: tardaría 72 min. En el minuto 36 la moto se avería en

@@ -15,7 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Validador de archivos de entrada (Etapa 19.5). Revisa, ANTES de correr el
+ * Validador de archivos de entrada. Revisa, ANTES de correr el
  * experimento, el formato de los archivos oficiales (o sintéticos):
  *  - ventas2026mm:     ##d##h##m:posX,posY,cIdCliente,qq,hl
  *  - aaaamm.bloqueadas: ##d##h##m-##d##h##m:x1,y1,...,xn,yn
@@ -27,8 +27,6 @@ import java.util.regex.Pattern;
  *
  * Uso:  java ... ValidadorEntradas --ventas f.txt --bloqueos f.bloqueadas --mantenimiento f
  * Código de salida: 0 si no hay errores; 1 si hay al menos uno.
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-01 (retícula), SI-13 (valida también los datos sintéticos).
  */
 final class ValidadorEntradas {
 
@@ -173,8 +171,13 @@ final class ValidadorEntradas {
 
     static Informe validarMantenimiento(String archivo) throws IOException {
         Informe inf = new Informe(archivo);
+        // Se acepta cualquier unidad con código válido (TA, TM o TB y dos dígitos): la flota se fija en
+        // «Parámetros» y puede cambiar después de cargar el archivo. Las que no están en la flota
+        // vigente solo se avisan; la simulación las ignora.
+        ParametrosSistema ps = ParametrosSistema.vigentes();
         Set<String> flota = new TreeSet<>();
-        for (UnidadTransporte u : Experimento.flotaOficial()) flota.add(u.codigo);
+        for (UnidadTransporte u : CorridaWeb.flota(ps.autos, ps.motos, ps.bicicletas)) flota.add(u.codigo);
+        int fueraDeFlota = 0;
         List<String> lineas = leerLineas(archivo);
         for (int i = 0; i < lineas.size(); i++) {
             String s = lineas.get(i).trim();
@@ -185,9 +188,13 @@ final class ValidadorEntradas {
             int mes = Integer.parseInt(m.group(2)), dia = Integer.parseInt(m.group(3));
             if (mes < 1 || mes > 12 || dia < 1 || dia > 31) { inf.error(i + 1, "fecha inválida", s); continue; }
             String unidad = m.group(4) + m.group(5);
-            if (!flota.contains(unidad)) { inf.error(i + 1, "la unidad no está en la flota oficial", s); continue; }
+            if (m.group(5).equals("00")) { inf.error(i + 1, "número de unidad inválido", s); continue; }
+            if (!flota.contains(unidad)) fueraDeFlota++;
             inf.validas++;
         }
+        if (fueraDeFlota > 0)
+            inf.aviso(fueraDeFlota + " registros de unidades que no están en la flota vigente (" + ps.autos + " autos, "
+                    + ps.motos + " motos y " + ps.bicicletas + " bicicletas)");
         return inf;
     }
 

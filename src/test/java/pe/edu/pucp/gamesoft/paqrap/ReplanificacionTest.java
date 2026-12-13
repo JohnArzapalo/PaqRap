@@ -9,7 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** Etapas 10 y 11: recargas, stock, estado de las unidades y replanificación. */
+/** Recargas, stock, estado de las unidades y replanificación. */
 class ReplanificacionTest {
 
     @AfterEach

@@ -3,8 +3,8 @@ package pe.edu.pucp.gamesoft.paqrap;
 import java.util.List;
 
 /**
- * Capa de integración con el visualizador, INDEPENDIENTE de la tecnología web
- * (Etapa 21.2). Corre un Simulador en su propio hilo (escenarios SIM_5D,
+ * Capa de integración con el visualizador, INDEPENDIENTE de la tecnología web.
+ * Corre un Simulador en su propio hilo (escenarios SIM_5D,
  * COLAPSO o DIA_A_DIA) y ofrece lo que necesita cualquier frontend:
  *  - instantanea(): estado completo en JSON (reloj, semáforo, almacenes,
  *    unidades con posición/estado/carga/rutas, bloqueos activos, pedidos);
@@ -15,11 +15,9 @@ import java.util.List;
  * y difundir la instantánea a todos los dispositivos conectados (ver
  * docs/propuesta_arquitectura_integracion.md).
  *
- * Una simulación por servicio. Desde la etapa 24 los algoritmos no tienen
+ * Una simulación por servicio. Los algoritmos no tienen
  * estado estático, así que varios servicios (uno por escenario) pueden correr
- * a la vez en el mismo proceso: es lo que hace ServidorWeb (Etapa 32).
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-18 (avería externa en el instante actual).
+ * a la vez en el mismo proceso: es lo que hace ServidorWeb.
  */
 final class ServicioSimulacion {
 
@@ -33,7 +31,7 @@ final class ServicioSimulacion {
         this(FuentePedidos.deLista(pedidos), flota, planificador, cfg);
     }
 
-    /** Con otra fuente de pedidos (Etapa 35: lectura incremental de los archivos oficiales). */
+    /** Con otra fuente de pedidos (lectura incremental de los archivos oficiales). */
     ServicioSimulacion(FuentePedidos fuente, List<UnidadTransporte> flota, Planificador planificador, Simulador.Config cfg) {
         this.simulador = Simulador.crear(fuente, flota, planificador, cfg);
     }
@@ -62,12 +60,12 @@ final class ServicioSimulacion {
         return simulador.eventosJson(desde);
     }
 
-    /** Historial (escalas y tramos recorridos) de un pedido, parte o producto (Etapa 35; GET /historial); null si no existe. */
+    /** Historial (escalas y tramos recorridos) de un pedido, parte o producto (GET /historial); null si no existe. */
     String historial(String id) {
         return simulador.historialJson(id);
     }
 
-    /** Trayectorias del bloque en curso y del siguiente (Etapa 35; GET /bloques). */
+    /** Trayectorias del bloque en curso y del siguiente (GET /bloques). */
     String bloques() {
         return simulador.bloquesJson();
     }
@@ -77,7 +75,7 @@ final class ServicioSimulacion {
         return simulador.reporteJson();
     }
 
-    /** Pedido de la carga masiva (operación día a día, etapa 35): llega en su hora de registro. */
+    /** Pedido de la carga masiva (operación día a día): llega en su hora de registro. */
     void programarPedido(Pedido p) {
         simulador.programarPedido(p);
     }
@@ -87,7 +85,7 @@ final class ServicioSimulacion {
         simulador.inyectarPedido(p);
     }
 
-    /** Minuto que marca el reloj de la corrida ahora (Etapa 35): para registrar pedidos en la hora actual. */
+    /** Minuto que marca el reloj de la corrida ahora: para registrar pedidos en la hora actual. */
     double minutoDelReloj() {
         return simulador.minutoDelReloj();
     }

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 35 (C29, A22; SI-32): el reloj no avanza mientras la simulación espera al planificador,
+ * El reloj no avanza mientras la simulación espera al planificador,
  * y el visualizador recibe las trayectorias del bloque en curso y del siguiente
  * (GET /api/corridas/{ESC}/bloques) para reproducir el desplazamiento sin saltos.
  */

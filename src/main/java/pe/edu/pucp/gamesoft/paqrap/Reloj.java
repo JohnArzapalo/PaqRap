@@ -1,22 +1,20 @@
 package pe.edu.pucp.gamesoft.paqrap;
 
 /**
- * Ritmo de la simulación respecto del tiempo real (Etapa 13.2).
+ * Ritmo de la simulación respecto del tiempo real.
  *  - sinEspera: EXPERIMENTO y COLAPSO (lo más rápido posible).
  *  - escalado: SIM_5D (p. ej., 5 días simulados en unos 30 min reales).
  *  - real: DIA_A_DIA (1 minuto simulado = 1 minuto real).
  * El simulador llama a esperarHasta antes de procesar cada instante simulado.
- * La espera se puede INTERRUMPIR (Etapa 21): si llega un evento externo (una
+ * La espera se puede INTERRUMPIR: si llega un evento externo (una
  * avería registrada desde el visualizador), el hilo de la simulación se
  * interrumpe, esperarHasta devuelve false y ahora() da el minuto simulado que
  * corresponde al tiempo real transcurrido.
  *
- * PAUSA (Etapa 35, SI-32): mientras el hilo de la simulación espera al planificador
+ * PAUSA: mientras el hilo de la simulación espera al planificador
  * (una replanificación en el instante, con Ta = 2 s), el tiempo simulado no debe
  * avanzar. pausa(ms) descuenta ese tiempo real: el reloj escalado corre su origen
  * real, así que al seguir no «salta» ms × factor minutos para alcanzar al reloj real.
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-18 (el evento externo se aplica en el minuto simulado que corresponde al tiempo real).
  */
 interface Reloj {
 

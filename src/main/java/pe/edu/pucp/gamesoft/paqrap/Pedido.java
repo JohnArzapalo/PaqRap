@@ -4,15 +4,15 @@ package pe.edu.pucp.gamesoft.paqrap;
  * Una ENTREGA a planificar. Si el pedido original (una línea del archivo de
  * ventas) supera los 24 paquetes, LectorPedidos lo divide en varias entregas
  * parciales (P13-P14); todas comparten idOriginal, posición y hora límite.
- * El simulador puede dividirla más (Etapa 10.3, entregas parciales flexibles).
+ * El simulador puede dividirla más (entregas parciales flexibles).
  *
- * Reparto por productos (Etapa 31, SI-28; indicación del profesor): las
+ * Reparto por productos: las
  * unidades entregan PRODUCTOS, no pedidos. Mientras los productos estén en
  * un almacén, el planificador puede repartir una entrega entre varias
  * unidades según su capacidad libre: una lleva n productos y otra el resto
  * (parte y conCantidad). Todas las partes comparten idOriginal.
  *
- * Origen de los paquetes al planificar (Etapas 11 y 12):
+ * Origen de los paquetes al planificar:
  *  - en un almacén (aBordoDe == null y enAveriada == null): hay que cargarlos
  *    en un punto de carga (RECARGA o la salida desde un almacén);
  *  - a bordo de una unidad operativa (aBordoDe = código): solo esa unidad
@@ -77,7 +77,7 @@ class Pedido {
     }
 
     /** Nueva parte de esta entrega con "cantidad" de sus productos (reparto por
-     *  productos, SI-28). Recuerda de qué entrega salió, para que cambiar de
+     *  productos). Recuerda de qué entrega salió, para que cambiar de
      *  unidad esos productos pague la penalidad de estabilidad como cualquier cambio. */
     Pedido parte(String nuevoId, int cantidad) {
         Pedido p = new Pedido(nuevoId, idOriginal, x, y, cantidad, plazoMaximoHoras, horaRegistro);

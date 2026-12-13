@@ -14,7 +14,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Etapa 31 (SI-28, indicación del profesor): las unidades entregan PRODUCTOS,
+ * Las unidades entregan PRODUCTOS,
  * no pedidos. Un pedido puede repartirse entre varias unidades según su
  * capacidad libre: una lleva n productos y otra el resto.
  */

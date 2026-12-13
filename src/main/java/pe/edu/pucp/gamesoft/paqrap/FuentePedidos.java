@@ -7,15 +7,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * De dónde saca el simulador los pedidos (Etapa 35, A22; docs/diseno/propuesta_lectura_incremental.md).
+ * De dónde saca el simulador los pedidos (docs/diseno/propuesta_lectura_incremental.md).
  *
  * El simulador los pide por bloques: en cada vuelta, solo los registrados hasta el inicio del bloque
  * siguiente (o la próxima replanificación). Así no hace falta tener en memoria todos los pedidos del
  * horizonte, solo los de, como mucho, un bloque por delante.
  *  - deLista: una lista ya armada (el experimento, las pruebas y Main): mismos datos y mismo orden que antes.
  *  - LectorVentasIncremental: lee los archivos mensuales de ventas línea a línea (corridas del visualizador).
- *
- * Supuestos (docs/propuesta_cambios_IEN.md): SI-33 (lectura incremental de pedidos).
  */
 interface FuentePedidos {
 

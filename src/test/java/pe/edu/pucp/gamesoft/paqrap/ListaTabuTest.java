@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** R1: la lista tabú debe impedir deshacer un movimiento mientras la entrada esté vigente. */
+/** La lista tabú debe impedir deshacer un movimiento mientras la entrada esté vigente. */
 class ListaTabuTest {
 
     private static void aceptar(ListaTabu lista, Movimiento m, int iteracion, int duracion) {

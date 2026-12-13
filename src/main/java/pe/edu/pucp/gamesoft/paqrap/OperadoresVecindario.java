@@ -19,9 +19,9 @@ import java.util.Set;
  * Operadores:
  *  - Reubicación, Intercambio e Inserción (ISA 4.2, primera iteración).
  *  - 2-opt y Cross-exchange: PROVISIONALES, verificar contra el ISA §4.2.
- *  - Recarga (Etapa 10.2, solo en la simulación con estado): inserta una
+ *  - Recarga (solo en la simulación con estado): inserta una
  *    parada RECARGA, cambia su almacén o la elimina (varios viajes por unidad).
- *  - Reparto (Etapa 31, SI-28, solo Tabú): divide o une partes de un pedido
+ *  - Reparto (solo Tabú): divide o une partes de un pedido
  *    entre unidades, porque las unidades entregan productos y no pedidos.
  */
 final class OperadoresVecindario {
@@ -166,7 +166,7 @@ final class OperadoresVecindario {
         return ids;
     }
 
-    /** Recarga (Etapa 10.2, simulación con estado): en una ruta al azar, inserta
+    /** Recarga (simulación con estado): en una ruta al azar, inserta
      *  una parada RECARGA en un almacén al azar, o cambia el almacén de una
      *  RECARGA existente, o la elimina. Permite armar y deshacer viajes. */
     static Movimiento recarga(Solucion base, Random azar) {
@@ -195,7 +195,7 @@ final class OperadoresVecindario {
         return insercion(base, azar, false);
     }
 
-    /** Inserción; con conReparto (Búsqueda Tabú, SI-28), si la entrega no cabe
+    /** Inserción; con conReparto (Búsqueda Tabú), si la entrega no cabe
      *  entera a tiempo, se inserta la pieza más grande que sí cabe y el resto de
      *  sus productos queda sin asignar para la siguiente inserción (mejorPieza). */
     static Movimiento insercion(Solucion base, Random azar, boolean conReparto) {
@@ -224,7 +224,7 @@ final class OperadoresVecindario {
     }
 
     /**
-     * Reparto por productos (Etapa 31, SI-28; indicación del profesor): las
+     * Reparto por productos: las
      * unidades entregan productos, no pedidos. Si la entrega cabe entera y a
      * tiempo en alguna unidad, va entera. Si no, una unidad lleva n productos
      * (la pieza más grande que llega a tiempo, en su mejor posición) y el resto
@@ -258,7 +258,7 @@ final class OperadoresVecindario {
     }
 
     /**
-     * Reparto (Etapa 31, SI-28; solo Búsqueda Tabú): mueve PRODUCTOS entre unidades.
+     * Reparto (solo Búsqueda Tabú): mueve PRODUCTOS entre unidades.
      *  - Dividir: k productos (al azar) de una entrega en almacén pasan a otra
      *    unidad, en su mejor posición; en la original queda el resto.
      *  - Unir: una parte se suma a otra parte del mismo pedido (en otra unidad o
