@@ -80,8 +80,36 @@ final class Contexto {
     final List<AlmacenPlan> almacenes = new ArrayList<>();
     final Map<String, Inicio> inicios = new HashMap<>();
     final Map<String, Averiada> averiadas = new HashMap<>();
-    /** 1 h de alimentación por turno (a las 03, 11 y 19 h), dondequiera que esté la unidad. */
+    /** 1 h de alimentación por turno, dondequiera que esté la unidad; cada unidad come a su hora (comida). */
     boolean alimentacion = false;
+    /**
+     * Alimentación escalonada: cada unidad tiene su propia hora de alimentación dentro del turno
+     * (1 h, empezando de 1 a 6 h después del cambio de turno, así que siempre queda al menos 1 h
+     * antes y después del cambio). Se reparte por el número de la unidad: TA01 come 1 h después del
+     * cambio, TA02 2 h, ..., TA06 6 h y TA07 otra vez 1 h. Así nunca se detiene toda la flota a la vez.
+     * Con "no", todas comen 4 h después del cambio (03, 11 y 19 h), como antes.
+     */
+    static final boolean COMIDA_ESCALONADA = !"no".equalsIgnoreCase(Parametros.texto("turnos.alimentacion_escalonada", "si"));
+    /** Los turnos empiezan a las 07, 15 y 23 h. Desfase común si no es escalonada (03, 11 y 19 h). */
+    static final double INICIO_TURNO_H = 7, DESFASE_COMUN_H = 4;
+
+    /** Horas desde el cambio de turno en que empieza la alimentación de la unidad (1 a 6). */
+    static double desfaseComida(String codigo) {
+        if (!COMIDA_ESCALONADA || codigo == null) return DESFASE_COMUN_H;
+        int n = 0;
+        for (char c : codigo.toCharArray()) if (Character.isDigit(c)) n = n * 10 + (c - '0');
+        return 1 + Math.floorMod(n - 1, 6);
+    }
+
+    /** Desfase de la alimentación de la unidad en este contexto; NaN si no hay alimentación. */
+    double comida(UnidadTransporte u) {
+        return alimentacion ? desfaseComida(u.codigo) : Double.NaN;
+    }
+
+    /** Desfase común (lo usa quien no conoce la unidad, como el Split del AG); NaN sin alimentación. */
+    private double comidaComun() {
+        return alimentacion ? DESFASE_COMUN_H : Double.NaN;
+    }
     /** Simulación con estado: recargas en ruta, varios viajes, decodificador con estado, siembra. */
     boolean conEstado = false;
     /** Plan vigente reparado con los pedidos nuevos insertados (punto de partida de Tabú y siembra del AG). */
@@ -119,6 +147,14 @@ final class Contexto {
      */
     double holguraH = Parametros.decimal("plan.holgura_min", 60) / 60.0;
     double penalidadHolgura = Parametros.decimal("plan.penalidad_holgura", 200);
+    /**
+     * Uso de la flota: soles por cada producto y cada hora que espera, desde el instante de
+     * planificación hasta su entrega. Va a S, nunca a H. Sin este costo, S solo mide km y conviene
+     * encadenar muchas entregas en pocas unidades (con plazos de 36 h casi todo llega a tiempo), así
+     * que la mayor parte de la flota se queda en el almacén. Con él, despachar una unidad libre que
+     * entrega antes vale la pena aunque recorra algunos km más. Solo rige con estado (simulador).
+     */
+    double costoEsperaHora = Parametros.decimal("plan.costo_espera_hora", 3);
     /**
      * Velocidades cambiadas en caliente en ESTA simulación (P16). Un tipo que
      * no aparece usa su velocidad configurada (TipoUnidad.velocidadPromedio). Antes el
@@ -185,8 +221,13 @@ final class Contexto {
      *  planificador usa los bloqueos activos al planificar y los que empiezan antes
      *  de cada llegada estimada. */
     double distanciaTramo(int x1, int y1, int x2, int y2, double tRelH, double v) {
+        return distanciaTramo(x1, y1, x2, y2, tRelH, v, comidaComun());
+    }
+
+    /** Igual, con la hora de alimentación de la unidad (comida: desfase o NaN). */
+    double distanciaTramo(int x1, int y1, int x2, int y2, double tRelH, double v, double comida) {
         if (mapa == null) return Compartido.distancia(x1, y1, x2, y2);
-        return mapa.distanciaTramo(x1, y1, x2, y2, instanteBaseH + tRelH, v, alimentacion);
+        return mapa.distanciaTramo(x1, y1, x2, y2, instanteBaseH + tRelH, v, comida);
     }
 
     /** Hora relativa en que se puede atender un destino al que se llega en t:
@@ -220,10 +261,10 @@ final class Contexto {
      * se usa el nodo adyacente no bloqueado más cercano por la red; en
      * otro caso, el propio destino.
      */
-    int[] puntoDeEntrega(int px, int py, int x, int y, double tRelH, double v) {
+    int[] puntoDeEntrega(int px, int py, int x, int y, double tRelH, double v, double comida) {
         if (mapa == null || reglaDestino != ReglaDestino.NODO_VECINO) return new int[]{x, y};
         double salida = instanteBaseH + tRelH;
-        double llegada = salida + mapa.distanciaTramo(px, py, x, y, salida, v, alimentacion) / v;
+        double llegada = salida + mapa.distanciaTramo(px, py, x, y, salida, v, comida) / v;
         if (!mapa.bloqueado(x, y, salida) && !mapa.bloqueado(x, y, llegada)) return new int[]{x, y};
         int[] mejor = {x, y};
         double dMin = Double.MAX_VALUE;
@@ -231,26 +272,38 @@ final class Contexto {
         for (int[] n : vecinos) {
             if (n[0] < 0 || n[0] >= MapaVial.ANCHO || n[1] < 0 || n[1] >= MapaVial.ALTO) continue;
             if (mapa.bloqueado(n[0], n[1], salida) || mapa.bloqueado(n[0], n[1], llegada)) continue;
-            double d = mapa.distanciaTramo(px, py, n[0], n[1], salida, v, alimentacion);
+            double d = mapa.distanciaTramo(px, py, n[0], n[1], salida, v, comida);
             if (d < dMin) { dMin = d; mejor = n; }
         }
         return mejor;
     }
 
-    /** Hora relativa al terminar una actividad de duracionH que empieza en t,
-     *  sumando 1 h por cada inicio de alimentación (03, 11 y 19 h) que ocurra
-     *  durante ella (1 h por turno, 4 h después del cambio de turno: cumple
-     *  la regla de al menos 1 h antes o después del cambio). */
+    /** Hora relativa al terminar una actividad de duracionH que empieza en t, con la
+     *  alimentación común (03, 11 y 19 h). */
     double avanzar(double tRelH, double duracionH) {
-        if (!alimentacion) return tRelH + duracionH;
-        return finConAlimentacion(instanteBaseH + tRelH, duracionH) - instanteBaseH;
+        return avanzar(tRelH, duracionH, comidaComun());
+    }
+
+    /** Hora relativa al terminar una actividad de duracionH que empieza en t, sumando 1 h por
+     *  cada inicio de la alimentación de la unidad (comida: horas desde el cambio de turno; NaN
+     *  sin alimentación) que ocurra durante ella. */
+    double avanzar(double tRelH, double duracionH, double comida) {
+        if (Double.isNaN(comida)) return tRelH + duracionH;
+        return finConAlimentacion(instanteBaseH + tRelH, duracionH, comida) - instanteBaseH;
     }
 
     /** Hora absoluta en que termina una actividad de duracionH que empieza en inicioH,
-     *  sumando 1 h por cada parada de alimentación (03, 11 y 19 h) que caiga en medio. */
+     *  sumando 1 h por cada parada de alimentación común (03, 11 y 19 h) que caiga en medio. */
     static double finConAlimentacion(double inicioH, double duracionH) {
+        return finConAlimentacion(inicioH, duracionH, DESFASE_COMUN_H);
+    }
+
+    /** Igual, con la alimentación que empieza "desfase" horas después de cada cambio de turno
+     *  (07, 15 y 23 h). Con desfase 4: 03, 11 y 19 h. */
+    static double finConAlimentacion(double inicioH, double duracionH, double desfase) {
         double fin = inicioH + duracionH;
-        double comida = Math.ceil((inicioH - 3) / 8.0) * 8 + 3;   // primera de 03, 11, 19 h >= inicio
+        double primera = INICIO_TURNO_H + desfase;
+        double comida = Math.ceil((inicioH - primera) / 8.0) * 8 + primera;   // primera alimentación >= inicio
         while (comida < fin) {
             fin += 1;
             comida += 8;

@@ -714,3 +714,65 @@ Correo del profesor del 27-nov-2026: la flota pasa a 28 autos, 52 motos y 64 bic
 - En todas: 0 bloques tardíos y 0 saltos. Hasta el colapso desde el 01/01/2027: 30 días sin colapso (tope). Para la demostración del colapso se sugiere el 01/06/2029 (unas 68 h).
 - El presupuesto por bloque (`bloque.fraccion_ta`, `bloque.ta_max_ms`) se deja en 7.5 s por la VM de 2 núcleos; con más carga, más tiempo ayuda.
 - **Verificado en Chromium** con el paquete v03 descomprimido (sin datos): sin ventas, la SIM_5D pide cargarlas; carga de ventas y bloqueos de dic-2026 a feb-2027 y del mantenimiento; SIM_5D desde el 20/12/2026 en tiempo real con 144 unidades; operador con Finalizar y avería (TA02); espectador sin acciones ni formulario de registro de pedidos; 403 sin clave y 409 en Parámetros con la corrida en marcha. **La SIM_5D web terminó los 5 días en 60 min reales sin colapso** (reporte: 448 entregas, 100 % en plazo, 1 avería), con otras cinco simulaciones ocupando la CPU. Día a día sin ventas del mes: arranca y el operador registra un pedido. Hasta el colapso en la web: ×600 exacto, sin pausas.
+
+## Etapa 41: versión final v04 (uso de la flota y visualizador, revisión del 6 y 9-dic-2026)
+
+Fuentes: transcripciones de las reuniones con el profesor (14-nov, 6-dic y 9-dic), su hoja de evaluación (`EVALUACION_REUNIONES.xlsx`) y la guía del equipo (`CRITERIO PROPIO.txt`). El punto central del 6 y 9-dic: **con 144 unidades, la mayoría no se movía** mientras unas pocas cargaban pedidos que esperaban; y toda la flota se detenía a la vez para alimentarse. Los cambios del planificador y del visualizador apuntan a lo mismo: que la simulación de 5 días use la flota y que se vea.
+
+### Planificador (evaluador común, igual para ambos algoritmos)
+
+| Cambio | Qué se hizo |
+|---|---|
+| Alimentación escalonada (SI-42) | Cada unidad para 1 h por turno, de 1 a 6 h después del cambio (07, 15 y 23 h) según su número. Nunca para toda la flota a la vez. `turnos.alimentacion_escalonada=si` |
+| Costo de espera (SI-43) | Con estado, cada producto suma S/ 3 por hora hasta su entrega (`plan.costo_espera_hora=3`). Va a S, nunca a H |
+| Pieza por uso de flota (SI-43) | Si un pedido cabe entero, se compara el costo por producto con el de una pieza de 8 o 4 productos en una moto o bicicleta |
+| Ventana de urgencia (SI-44) | `simulacion.urgente_min` de 120 a 240: un pedido de 4 h corta el bloque y se replanifica en el instante |
+
+**Uso de la flota, 36 h desde el 15/08/2029 08:00** (ventas 2026-2030, Ta = 1 s, mismo modo que la web: bloques, regreso sin tareas):
+
+| Configuración | Unidades con entregas (de 144) | Autos / motos / bicis | Activas por hora (media / máx.) | Productos entregados | Tarde |
+|---|---|---|---|---|---|
+| v03 | 64 | 28 / 15 / 21 | 20 % / 33 % | 4 597 | 0 |
+| + costo de espera 3 | 77 | — | — | 6 725 | 0 |
+| + pieza por uso de flota | 134 | — | 39 % / 59 % | 7 093 | 0 |
+| **v04 (+ alimentación escalonada)** | **142** | 28 / 50 / 64 | — | **7 238** | **0** |
+
+**Prueba del profesor (9-dic): dos grupos simultáneos** (`2032-02-01 08:00`, 24 h): 60 pedidos de 20 productos a la esquina superior derecha con 36 h y, 40 min después, 60 de 20 a la esquina superior izquierda con 4 h:
+
+| urgente_min | Costo de espera | Ta | Resultado |
+|---|---|---|---|
+| 120 (v03) | 0 o 3 | 1 s | colapso a las 4.7 h |
+| 240 | 0 | 2 s | 1 producto tarde |
+| 240 | 1 | 1 y 2 s | colapso |
+| **240** | **3** | **2 s** | **sin colapso, 98 unidades usadas** |
+| 240 | 3 | 4 s | sin colapso, 92 unidades |
+
+Decisión: costo de espera 3 y urgencia 240 min.
+
+**SIM_5D completa desde el 15/08/2029 08:00** (5 días, Ta = 2 s por planificación, modo de la web; ambas con alimentación escalonada):
+
+| Configuración | Resultado | Productos entregados | En plazo | Activas por hora (media / máx.) | Planificaciones |
+|---|---|---|---|---|---|
+| Sin costo de espera, urgencia 120 min (como la v03) | **colapso a las 77.8 h** (llegada tardía de c2630) | 23 289 | 99.8 % | 34 % / 61 % | 238 |
+| **v04: costo de espera 3, urgencia 240 min** | **5 días sin colapso** | **25 849** | **100 %** | **44 % / 76 %** | 493 |
+
+En ambas las 144 unidades entregan algo en los 5 días; la diferencia está en cuántas trabajan a la vez. Medido con un banco de medición local que corre la simulación igual que la web.
+
+### Visualizador (SI-45)
+
+| Punto del profesor | Qué se hizo |
+|---|---|
+| Rutas: solo de las unidades que salieron y hasta su próxima parada | Se dibuja solo el tramo hasta el destino actual de cada unidad en movimiento (no las que atienden ni las que esperan en un almacén); se borra al recorrerlo. Más finas. La unidad elegida muestra además el resto de su plan, tenue |
+| Tablero: solo tiempos y flota/almacenes, sin «F/H» ni «Duración» | Dos grupos con el título sobre el borde («Simulación», «Actual»), fecha y hora grandes y duración con cronómetro; debajo, los indicadores de flota y almacenes. Día, turno e inicio al pasar el mouse |
+| Filtros a la izquierda, sin tapar el mapa | El filtro por tipo y por color pasa a una lista vertical debajo de los botones del mapa, con el contador de unidades; se achica en pantallas bajas |
+| No acercar al elegir | Almacén, vehículo o envío elegido: anillo que late sobre él y resaltado; sin zoom (solo se desplaza si está fuera de la vista) |
+| Flota: qué lleva cada vehículo | La fila muestra minutos y km hasta el destino; al elegir la unidad, los envíos y productos a bordo y los planificados con su hora de entrega. La ficha muestra sus horas de alimentación |
+| Almacenes | En camino, salen en X h y entregados en X h, con envíos y paquetes (ya estaba; el almacén elegido queda resaltado en el mapa) |
+| Reporte sin terminar | El botón Reporte funciona con la corrida en curso (reporte parcial, exportable a CSV) e incluye unidades usadas por tipo |
+| Íconos | Vehículos de 1.3 cuadrículas (antes 1.6); número de unidades cuando hay varias en un nodo; pedidos de tamaño fijo |
+
+**Pruebas:** `UsoDeFlotaTest` (5: hora de alimentación por unidad, alimentación sumada en la hora de cada unidad, costo de espera en S y nunca en H, sin estado no cambia, y la moto libre que lleva una pieza solo con costo de espera). Tres pruebas que aíslan otra regla (holgura en `CincoDiasTest` y `LimiteEfectivoTest`, pausas del reloj en `TrayectoriasTest`) fijan el costo de espera en 0. **136 pruebas, todas pasan.**
+
+**Verificado en Edge** (servidor local, SIM_5D desde el 01/06/2027): tablero con los dos grupos y los indicadores, filtro rápido en la columna izquierda (termina 10 px antes del borde del mapa), solo los tramos de las unidades que ya salieron, número de unidades juntas, unidad elegida resaltada sin cambiar el zoom con sus envíos a bordo y sus horas de alimentación, y reporte parcial a las 10 h con las unidades usadas por tipo (2/28 autos, 22/52 motos, 56/64 bicicletas). Sin errores en la consola.
+
+**Entregable:** `sol.final.v04/sol.final.v04.zip`, sin archivos internos del equipo, entregas anteriores ni datos (`juego_de_datos/`, `datos/`), como la v03.

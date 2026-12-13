@@ -104,7 +104,19 @@ button{cursor:pointer;}
 .leaflet-bar{border:1px solid var(--border) !important;box-shadow:0 2px 8px rgba(0,0,0,.4) !important;}
 /* controles flotantes sobre el mapa */
 .ov{position:absolute;z-index:900;}
-.ov-tl{top:10px;left:8px;display:flex;flex-direction:column;gap:6px;}
+.ov-tl{top:10px;left:8px;bottom:10px;display:flex;flex-direction:column;gap:5px;max-height:calc(100% - 20px);}
+/* Filtro rápido en lista vertical, debajo de las acciones: un botón por tipo de vehículo y uno por color.
+   Todo cabe dentro del alto del mapa (los botones se achican en pantallas bajas) y nada entra a la retícula. */
+.ov-tl{pointer-events:none;} .ov-tl > *{pointer-events:auto;}
+.ov-filtro{display:flex;flex-direction:column;gap:3px;}
+.ov-filtro .tb-btn{width:34px;height:28px;flex:none;padding:0;border-radius:7px;border:1px solid var(--border);background:rgba(18,27,43,.92);color:var(--text-faint);display:grid;place-items:center;font-size:9.5px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35);}
+.ov-filtro .tb-btn svg{width:22px;height:22px;color:inherit;}
+.ov-filtro .tb-btn i{width:13px;height:13px;border-radius:50%;display:block;border:1px solid rgba(255,255,255,.35);}
+.ov-filtro .tb-btn[aria-pressed="true"]{border-color:var(--brand);color:var(--text);background:var(--panel-raised);}
+.ov-filtro.parcial .tb-btn[aria-pressed="false"] i,.ov-filtro.parcial .tb-btn[aria-pressed="false"] svg{opacity:.3;}
+.ov-cuenta{font:600 9.5px/1.15 var(--font-mono);color:var(--text-dim);text-align:center;width:34px;}
+@media (max-height:760px){ .tool{width:30px;height:30px;} .tool svg{width:16px;height:16px;} .ov-filtro .tb-btn{width:30px;height:23px;} .ov-filtro .tb-btn svg{width:19px;height:19px;} .ov-tl{gap:3px;} .ov-cuenta{width:30px;} }
+@media (max-height:620px){ .tool{width:26px;height:26px;} .ov-filtro .tb-btn{width:26px;height:19px;} .ov-filtro .tb-btn svg{width:16px;height:16px;} .ov-filtro .tb-btn i{width:10px;height:10px;} }
 /* Barra de acciones del mapa: íconos en una columna a la izquierda, fuera de la
    retícula (el encuadre deja ese margen), para que nada tape los nodos de los extremos. */
 .tool{width:34px;height:34px;display:grid;place-items:center;padding:0;background:rgba(18,27,43,.92);border:1px solid var(--border);border-radius:8px;color:var(--text-dim);box-shadow:0 2px 8px rgba(0,0,0,.35);}
@@ -153,8 +165,12 @@ button{cursor:pointer;}
 /* Íconos del mapa: el dibujo solo, sin círculo ni recuadro de fondo, del color de su
    estado y de 1.6 cuadrículas (--cel = lado de una cuadrícula en píxeles, se actualiza con el zoom). Centrado en su nodo,
    no tapa ninguno de los nodos vecinos. */
-#map{--cel:16px;--tam:clamp(12px,calc(var(--cel) * 1.6),44px);}
+#map{--cel:16px;--tam:clamp(12px,calc(var(--cel) * 1.6),44px);--tamv:clamp(10px,calc(var(--cel) * 1.3),36px);}
 .veh,.alm{position:absolute;left:0;top:0;width:var(--tam);height:var(--tam);transform:translate(-50%,-50%);}
+/* Vehículos algo más chicos que los almacenes (1.3 cuadrículas): no tapan los nodos vecinos */
+.veh{width:var(--tamv);height:var(--tamv);}
+/* Varias unidades en el mismo nodo: una sola lleva el número de unidades que hay ahí */
+.veh-n{position:absolute;bottom:-6px;right:-7px;min-width:12px;height:12px;padding:0 2px;border-radius:6px;background:#fff;color:#0B1220;font:700 8px/1 var(--font-mono);display:grid;place-items:center;}
 .veh-g{display:block;width:100%;height:100%;color:var(--c);filter:drop-shadow(0 0 1px #050A12) drop-shadow(0 0 1px #050A12);transition:transform .25s ease;}
 .veh-d{position:absolute;inset:0;transition:transform .25s ease;pointer-events:none;}
 .veh-d::after{content:"";position:absolute;right:-3px;top:50%;margin-top:-3px;border-left:4px solid #fff;border-top:3px solid transparent;border-bottom:3px solid transparent;filter:drop-shadow(0 0 1px rgba(0,0,0,.9));}
@@ -162,9 +178,13 @@ button{cursor:pointer;}
 .veh.sel .veh-g{filter:drop-shadow(0 0 2px var(--ruta-sel)) drop-shadow(0 0 2px var(--ruta-sel)) drop-shadow(0 0 1px #050A12);}
 .veh.atenuada{opacity:.22;}
 .veh-av{position:absolute;top:-5px;right:-6px;min-width:12px;height:12px;padding:0 2px;border-radius:6px;background:#0B1220;color:#fff;border:1px solid var(--c);font:700 8px/1 var(--font-mono);display:grid;place-items:center;}
+/* Anillo que late sobre lo elegido (almacén, vehículo o envío): resalta sin cambiar el zoom */
+.resalte{position:absolute;left:0;top:0;width:calc(var(--tam) * 1.9);height:calc(var(--tam) * 1.9);transform:translate(-50%,-50%);border:3px solid var(--ruta-sel);border-radius:50%;pointer-events:none;animation:latido 0.85s ease-out 3;opacity:0;}
+@keyframes latido{0%{opacity:1;transform:translate(-50%,-50%) scale(.45);}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25);}}
 .alm{color:var(--c);filter:drop-shadow(0 0 1.5px #050A12) drop-shadow(0 0 1px #050A12);}
 .alm svg{display:block;width:100%;height:100%;}
 .alm.central .alm-borde{stroke:#fff;stroke-width:2.2;}
+.alm.sel{filter:drop-shadow(0 0 2px var(--ruta-sel)) drop-shadow(0 0 2px var(--ruta-sel)) drop-shadow(0 0 1px #050A12);}
 .alm-n{position:absolute;top:100%;left:50%;transform:translateX(-50%);font:600 9.5px/1.1 var(--font-body);color:var(--text-dim);white-space:nowrap;text-shadow:0 0 3px #050A12,0 0 2px #050A12;pointer-events:none;}
 .alm-b{position:absolute;top:-5px;right:-8px;min-width:13px;height:13px;padding:0 2px;border-radius:7px;background:#fff;color:#0B1220;font:700 8.5px/1 var(--font-mono);display:grid;place-items:center;filter:none;}
 /* Datos al pasar el mouse: pocos textos y el % sobre el color del semáforo */
@@ -177,9 +197,10 @@ button{cursor:pointer;}
 .lf-dot{border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;font-family:var(--font-mono);}
 .ax-lbl{font-size:9.5px;color:var(--text-dim);font-family:var(--font-mono);white-space:nowrap;text-align:center;}
 .ax-lbl.ax-y{text-align:right;}
-/* Tablero flotante: tiempos, indicadores globales y filtros rápidos en una ventana
-   que se mueve arrastrando su barra y se pliega. Pocas letras: «F/H» y «Duración», uno debajo del otro. */
-.tablero{position:absolute;z-index:930;top:10px;right:30px;width:238px;background:rgba(14,22,36,.95);border:1px solid var(--border);border-radius:11px;box-shadow:0 12px 28px -12px rgba(0,0,0,.75);font-size:11.5px;color:var(--text-dim);}
+/* Tablero flotante con solo dos secciones: los tiempos (Simulación y Actual) y la flota y los almacenes.
+   Se mueve arrastrando su barra y se pliega. Sin rótulos «F/H» ni «Duración»: el título va sobre el borde de
+   cada grupo y la duración lleva el ícono de cronómetro. */
+.tablero{position:absolute;z-index:930;top:10px;right:30px;width:214px;background:rgba(14,22,36,.95);border:1px solid var(--border);border-radius:11px;box-shadow:0 12px 28px -12px rgba(0,0,0,.75);font-size:11.5px;color:var(--text-dim);}
 .tb-h{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 8px;cursor:move;border-bottom:1px solid var(--border-soft);touch-action:none;user-select:none;}
 .tablero.plegado .tb-h{border-bottom:0;}
 .tb-h b{font-family:var(--font-display);font-size:12.5px;color:var(--text);}
@@ -187,7 +208,15 @@ button{cursor:pointer;}
 .tb-asa{width:10px;height:16px;flex-shrink:0;fill:var(--text-faint);}
 .tb-x{margin-left:auto;width:24px;height:24px;border-radius:6px;background:none;border:1px solid transparent;color:var(--text-dim);display:grid;place-items:center;padding:0;font-size:16px;line-height:1;}
 .tb-x:hover{border-color:var(--border);color:var(--text);}
-.tb-b{padding:8px 10px 10px;display:grid;gap:8px;}
+.tb-b{padding:6px 8px 8px;display:grid;gap:6px;}
+.tb-tiempos{display:grid;gap:4px;}
+.tb-grupo{border:1px solid var(--border);border-radius:8px;padding:0 8px 5px;margin:0;min-width:0;display:grid;gap:1px;}
+.tb-grupo legend{padding:0 5px;margin-left:2px;font:700 10px var(--font-body);letter-spacing:.5px;text-transform:uppercase;color:var(--text-faint);}
+.tb-fh{font:600 15px var(--font-mono);color:var(--text);white-space:nowrap;}
+.tb-grupo + .tb-grupo .tb-fh{font-size:13px;}
+.tb-dur{display:flex;align-items:center;gap:5px;font:500 11.5px var(--font-mono);color:var(--text-dim);white-space:nowrap;}
+.crono{width:13px;height:13px;flex-shrink:0;fill:none;stroke:var(--text-faint);stroke-width:2;stroke-linecap:round;}
+.tb-grupo .tb-pg{margin-top:3px;height:3px;}
 .tb-blq{display:grid;gap:1px;}
 .tb-l{font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:700;color:var(--text-faint);display:flex;justify-content:space-between;gap:6px;}
 .tb-l span{text-transform:none;letter-spacing:0;font-weight:600;}
@@ -349,6 +378,7 @@ textarea{font-family:var(--font-mono);font-size:11.5px;resize:vertical;}
 .urow .ud{grid-column:1/-1;font-size:10.5px;color:var(--text-faint);white-space:normal;line-height:1.35;}
 .urow .ud b{color:var(--text-dim);font-weight:600;}
 .urow .ud{padding:2px 0 4px 23px;}
+.urow .u-env{display:block;margin-bottom:3px;padding:3px 6px;border-left:2px solid var(--ruta-sel);background:rgba(253,224,71,.05);border-radius:3px;}
 /* almacenes y envíos */
 .wh-card.sel{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand);}
 .wh-card{cursor:pointer;}
@@ -519,6 +549,13 @@ body:not(.observer) .observer-only{display:none !important;}
         <!-- Buscador: unidad, pedido, parte o producto -->
         <div class="tool-wrap"><button class="tool" id="tgBuscar" aria-pressed="false" title="Buscar unidad, pedido o producto" aria-label="Buscar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
           <div class="buscador" id="buscador" hidden><input id="buscar" placeholder="Buscar unidad, pedido o producto" autocomplete="off" aria-label="Buscar unidad, pedido o producto"><div class="buscar-res" id="buscarRes" hidden></div></div></div>
+        <!-- Filtro rápido de las unidades, en lista vertical debajo de las acciones (fuera de la retícula):
+             primero por tipo de vehículo y luego por color del semáforo. Se refleja en el mapa y en Flota. -->
+        <span class="tool-sep"></span>
+        <div class="ov-filtro" id="tbTipos" role="group" aria-label="Filtrar por tipo de vehículo"></div>
+        <span class="tool-sep"></span>
+        <div class="ov-filtro" id="tbSem" role="group" aria-label="Filtrar por color del semáforo"></div>
+        <span class="ov-cuenta" id="tbCuenta" title="Unidades que cumplen el filtro"></span>
       </div>
       <div class="menu-av" id="menuAv" hidden role="dialog" aria-label="Registrar avería"></div>
       <!-- Tablero flotante: se mueve arrastrando su barra, se pliega y cada navegador recuerda dónde lo dejó -->
@@ -529,29 +566,24 @@ body:not(.observer) .observer-only{display:none !important;}
           <button class="tb-x" id="tbPlegar" aria-expanded="true" title="Plegar">–</button>
         </header>
         <div class="tb-b" id="tbCuerpo">
-          <!-- Tiempos, al minuto: primero la simulación, luego el tiempo real y al final el inicio -->
-          <div class="tb-blq">
-            <div class="tb-l"><span id="tbSimL">SIMULACIÓN</span><span id="tbSimDia"></span></div>
-            <div class="tb-f"><span class="k"><abbr title="Fecha y hora simulada (día, hora y minuto)">F/H</abbr>:</span><span class="v fh" id="tbSimFH">--/--/---- --:--</span></div>
-            <div class="tb-f"><span class="k">Duración:</span><span class="v" id="tbSimDur">—</span></div>
-            <div class="tb-sub" id="tbTurno"></div>
+          <!-- Dos secciones. 1) Tiempos al minuto: el título va sobre el borde de cada grupo; la fecha y hora
+               se entiende sola y la duración lleva el ícono de cronómetro (sin «F/H» ni «Duración»). -->
+          <div class="tb-tiempos">
+            <fieldset class="tb-grupo">
+              <legend id="tbSimL">Simulación</legend>
+              <div class="tb-fh" id="tbSimFH" title="Fecha y hora simuladas (día, hora y minuto)">--/--/---- --:--</div>
+              <div class="tb-dur" title="Tiempo simulado transcurrido (días, horas y minutos)"><svg class="crono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/></svg><span id="tbSimDur">—</span></div>
+              <div class="tb-pg" id="tbPg" title="Avance"><i id="tbPgFill"></i></div>
+            </fieldset>
+            <fieldset class="tb-grupo">
+              <legend>Actual</legend>
+              <div class="tb-fh" id="tbActFH" title="Fecha y hora reales (día, hora y minuto)">—</div>
+              <div class="tb-dur" title="Tiempo real transcurrido desde el inicio de la corrida"><svg class="crono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M10 2.5h4M18.5 6.5l1.5-1.5"/></svg><span id="tbActDur">—</span></div>
+            </fieldset>
           </div>
-          <div class="tb-blq">
-            <div class="tb-l"><span>ACTUAL</span></div>
-            <div class="tb-f"><span class="k"><abbr title="Fecha y hora real (día, hora y minuto)">F/H</abbr>:</span><span class="v" id="tbActFH">—</span></div>
-            <div class="tb-f"><span class="k">Duración:</span><span class="v" id="tbActDur">—</span></div>
-          </div>
-          <div class="tb-f"><span class="k">Inicio:</span><span class="v" id="tbIni">—</span></div>
           <div class="tb-sub" id="tbNota" hidden></div>
-          <div class="tb-pg" id="tbPg" title="Avance"><i id="tbPgFill"></i></div>
-          <!-- Indicadores globales -->
+          <!-- 2) Flota y almacenes: indicadores globales con su semáforo -->
           <div class="tb-g" id="tbGlobal"></div>
-          <!-- Filtros rápidos de las unidades (tipo y semáforo con vacío): se reflejan en el mapa y en Flota -->
-          <div class="tb-blq">
-            <div class="tb-l"><span>FILTRO</span><span id="tbCuenta"></span></div>
-            <div class="tb-row" id="tbTipos"></div>
-            <div class="tb-row" id="tbSem" style="margin-top:4px"></div>
-          </div>
         </div>
       </section>
       <!-- Ficha de un envío: escalas y ruta anterior -->
@@ -897,7 +929,10 @@ const ALMACENES = [
   { codigo: 'AL-NO',  nombre: 'Intermedio Nor-Oeste', x: 12, y: 38, capacidad: 1000 },
   { codigo: 'AL-ES',  nombre: 'Intermedio Este',      x: 57, y: 27, capacidad: 1000 }
 ];
-const HORAS_ALIMENTACION = [3, 11, 19];
+/* Alimentación escalonada: cada unidad come 1 h dentro de su turno (los turnos empiezan a las 07, 15 y 23 h),
+   empezando «comida_desfase_h» horas después del cambio (1 a 6, por su número); así nunca se detiene toda la
+   flota a la vez. Sin ese dato (servidor antiguo) se usa la hora común de antes: 03, 11 y 19 h. */
+const comeAhora = (u, fecha) => (((fecha.getHours() - 7 - (u.comida_desfase_h ?? 4)) % 8) + 8) % 8 === 0;
 const SIGLA = { AUTO: 'A', MOTO: 'M', BICICLETA: 'B' };   // letra del ícono de cada tipo de unidad
 const ESC_INFO = {
   DIA_A_DIA: { titulo: 'Operación día a día' },
@@ -985,7 +1020,7 @@ function estadoVisible(u, s){
   if (u.estado === 'AVERIADA') return { t: 'Averiada' + (u.averia_tipo ? ' (tipo ' + u.averia_tipo + ')' : ''), c: 'ave' };
   if (u.estado === 'MANTENIMIENTO') return { t: 'Mantenimiento', c: 'man' };
   if (u.ocupado_hasta_min > s.reloj.simulado_min) return { t: u.paradas[0] && u.paradas[0].tipo === 'TRASVASE' ? 'Trasvasando' : 'Atendiendo', c: 'ruta' };
-  if (HORAS_ALIMENTACION.includes(aFecha(s, s.reloj.simulado_min).getHours()) && u.paradas.length) return { t: 'Alimentación', c: 'ali' };
+  if (comeAhora(u, aFecha(s, s.reloj.simulado_min)) && u.paradas.length) return { t: 'Alimentación', c: 'ali' };
   if (u.camino.length || u.paradas.length) return { t: 'En ruta', c: 'ruta' };
   return { t: 'Disponible', c: '' };
 }
@@ -1043,11 +1078,22 @@ const ICONO_ALMACEN = '<svg viewBox="0 0 24 24"><path class="alm-borde" d="M2.5 
 /* El central tiene stock ilimitado: siempre «lleno» (color del llenado alto), con el borde más grueso y su nombre. */
 const colorCentral = () => colorSem(BANDAS_SEMAFORO[2]);
 const NOMBRE_CORTO = { 'AL-CEN': 'Central', 'AL-NO': 'Nor-Oeste', 'AL-ES': 'Este' };
+/* Resaltar sin acercar (indicación del profesor, 6-dic): al elegir un almacén, un vehículo o un envío el mapa
+   NO cambia el zoom; aparece un anillo que late sobre el elemento y, solo si queda fuera de la vista, el mapa se
+   desplaza (sin acercar) para mostrarlo. */
+let capaResalte = null;
+function resaltarEnMapa(ll){
+  if (!ll) return; ll = L.latLng(ll);
+  if (!map.getBounds().pad(-.08).contains(ll)) map.panTo(ll, { animate: true, duration: .5 });
+  if (capaResalte) map.removeLayer(capaResalte);
+  capaResalte = L.marker(ll, { interactive: false, keyboard: false, zIndexOffset: -50, icon: L.divIcon({ className: '', html: '<div class="resalte"></div>', iconSize: [0, 0], iconAnchor: [0, 0] }) }).addTo(map);
+  const c = capaResalte; setTimeout(() => { if (capaResalte === c){ map.removeLayer(c); capaResalte = null; } }, 2600);
+}
 function iconAlm(a, cls, n){
   // Sin recuadro de fondo y de 1.6 cuadrículas; el color es el del semáforo de llenado (con vacío).
   const central = a.codigo === 'AL-CEN'; const col = central ? colorCentral() : colorSem(cls);
   const badge = n ? `<span class="alm-b" title="Unidades detenidas aquí">${n}</span>` : '';
-  return L.divIcon({ className: '', html: `<div class="alm${central ? ' central' : ''}" style="--c:${col}">${ICONO_ALMACEN}${badge}<span class="alm-n">${NOMBRE_CORTO[a.codigo] || a.codigo}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+  return L.divIcon({ className: '', html: `<div class="alm${central ? ' central' : ''}${S.wh.sel === a.codigo ? ' sel' : ''}" style="--c:${col}">${ICONO_ALMACEN}${badge}<span class="alm-n">${NOMBRE_CORTO[a.codigo] || a.codigo}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
 }
 /* % sobre el color del semáforo, para los datos al pasar el mouse */
 const pctSem = (pct, c) => `<span class="pct" style="background:${colorSem(c)}">${pct.toFixed(0)} %</span>`;
@@ -1059,10 +1105,11 @@ function estiloUnidad(base){
 }
 /* Ícono de unidad: dibujo del vehículo, color según el semáforo de llenado
    (o el tipo de avería, o mantenimiento), marca con el número del tipo de avería y flecha de dirección. */
-function iconUni(u, cls){
+function iconUni(u, cls, juntas){
   const base = cls.split(' ')[0], est = estiloUnidad(base);
+  const n = juntas > 1 ? `<b class="veh-n" title="${juntas} unidades en este nodo">${juntas}</b>` : '';
   const marca = base.startsWith('av') ? `<b class="veh-av" title="Avería tipo ${base.slice(2)}">${base.slice(2)}</b>` : base === 'man' ? '<b class="veh-av" title="Mantenimiento">M</b>' : '';
-  return L.divIcon({ className: '', html: `<div class="veh ${cls}" style="--c:${est.c}"><i class="veh-d"></i>${svgVeh(u.tipo, 'veh-g')}${marca}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+  return L.divIcon({ className: '', html: `<div class="veh ${cls}" style="--c:${est.c}"><i class="veh-d"></i>${svgVeh(u.tipo, 'veh-g')}${marca}${n}</div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
 }
 /* Gira el dibujo y la flecha hacia la dirección de avance. Sin dirección nueva conserva la última. */
 function orientar(codigo, dir){
@@ -1074,7 +1121,7 @@ function dibujarAlmacenes(s){
   const U = umb();
   for (const a of s.almacenes){
     const ll = a.capacidad ? 100 * a.stock / a.capacidad : null; const cls0 = ll === null ? '' : semLlenado(ll);
-    const aqui = (S.enAlm && S.enAlm[a.codigo]) || []; const cls = cls0 + '|' + aqui.length;
+    const aqui = (S.enAlm && S.enAlm[a.codigo]) || []; const cls = cls0 + '|' + aqui.length + '|' + (S.wh.sel === a.codigo);
     const nombre = (ALMACENES.find(v => v.codigo === a.codigo) || {}).nombre || a.codigo;
     // Pocos textos; el stock en número y el % sobre el color del semáforo
     const tip = `<b>${NOMBRE_CORTO[a.codigo] || nombre}</b> ` + (a.capacidad ? `${num(a.stock)}/${num(a.capacidad)}${pctSem(ll, cls0)}` : 'stock ilimitado') + (aqui.length ? `<br>Aquí: ${aqui.join(', ')}` : '');
@@ -1120,14 +1167,18 @@ function dibujarMapa(s){
   S.enAlm = {}; for (const u of s.unidades){ const a = enAlmacen(u, s); if (a) (S.enAlm[a.codigo] = S.enAlm[a.codigo] || []).push(u.codigo); }
   dibujarAlmacenes(s);
   const vistos = new Set();
+  // Unidades juntas en un mismo nodo (fuera de los almacenes): la primera muestra cuántas son
+  const nodo = u => Math.round(u.x) + ',' + Math.round(u.y), juntas = {}, primera = {};
+  for (const u of s.unidades) if (!enAlmacen(u, s)){ const k = nodo(u); juntas[k] = (juntas[k] || 0) + 1; if (!primera[k]) primera[k] = u.codigo; }
   for (const u of s.unidades){
     if (enAlmacen(u, s)) continue; vistos.add(u.codigo);
     const pasa = !S.fl || S.sel === u.codigo || pasaFiltroUnidad(u, s);   // filtros del panel reflejados en el mapa
-    const base = claseUnidad(u); const cls = base + (S.sel === u.codigo ? ' sel' : '') + (pasa ? '' : ' atenuada');
-    if (!mUni[u.codigo]){ const m = L.marker([u.y, u.x], { icon: iconUni(u, cls), zIndexOffset: 1000 }).addTo(gUni); m._cls = cls;
+    const k = nodo(u), nj = primera[k] === u.codigo ? juntas[k] : 1;
+    const base = claseUnidad(u); const cls = base + (S.sel === u.codigo ? ' sel' : '') + (pasa ? '' : ' atenuada') + (nj > 1 ? ' j' + nj : '');
+    if (!mUni[u.codigo]){ const m = L.marker([u.y, u.x], { icon: iconUni(u, cls, nj), zIndexOffset: 1000 }).addTo(gUni); m._cls = cls;
       m.on('click', () => unidadDesdeMapa(u.codigo)); m.on('contextmenu', ev => abrirMenuAveria(u.codigo, ev));
       m.bindTooltip('', { direction: 'top', offset: [0, -10] }); mUni[u.codigo] = m; }
-    const m = mUni[u.codigo]; if (m._cls !== cls){ m.setIcon(iconUni(u, cls)); m._cls = cls; }
+    const m = mUni[u.codigo]; if (m._cls !== cls){ m.setIcon(iconUni(u, cls, nj)); m._cls = cls; }
     // Con trayectorias, la posición la da la reproducción (cada cuadro); la instantánea solo ubica a las demás
     const T = S.tray[S.tab]; if (!(T && u.estado === 'OPERATIVA' && T.unidades[u.codigo])) m.setLatLng([u.y, u.x]);
     orientar(u.codigo, u.camino.length ? direccion(u.x, u.y, u.camino[0][0], u.camino[0][1]) : null);
@@ -1136,20 +1187,25 @@ function dibujarMapa(s){
     m.setTooltipContent(`<b>${u.codigo}</b> ${estadoVisible(u, s).t} · ${u.carga}/${u.capacidad}${pctSem(ll, semLlenado(ll))}${textoAveria(u, s)}${pista}`);
   }
   for (const k of Object.keys(mUni)) if (!vistos.has(k)){ gUni.removeLayer(mUni[k]); delete mUni[k]; }
-  // Rutas: finas y tenues; lo que falta recorrer, segmentado (se borra a medida que la
-  // unidad avanza) y lo recorrido desde la última parada, punteado y más tenue.
-  // Para no llenar el mapa de líneas, lo recorrido se dibuja solo para la unidad elegida, salvo que se pida para todas.
+  // Rutas (indicación del profesor, 6-dic): solo la de las unidades que YA salieron y solo el tramo hacia
+  // donde se dirigen ahora (la próxima parada: un cliente, un almacén o el regreso). Las rutas planificadas de
+  // unidades que todavía no salen no se dibujan, y cada tramo se borra a medida que la unidad lo recorre.
+  // Finas y tenues. La unidad elegida muestra además, punteado, el resto de su plan y lo recorrido.
   gRutas.clearLayers();
-  const R = S.rastro[S.tab] || {};
+  const R = S.rastro[S.tab] || {}, ahora = s.reloj.simulado_min;
   for (const u of s.unidades){
-    if (u.estado !== 'OPERATIVA') continue; const selc = S.sel === u.codigo;
+    if (u.estado !== 'OPERATIVA' || !u.camino.length) continue; const selc = S.sel === u.codigo;
     if (S.sel && !selc) continue;   // con una unidad elegida, solo su ruta
     if (!selc && (S.rutas === 'ninguna' || (S.fl && !pasaFiltroUnidad(u, s)))) continue;
+    const d = u.destino, salio = u.ocupado_hasta_min <= ahora && !(d && d.salida_min !== null && d.salida_min > ahora);
+    if (!selc && !salio) continue;
+    const tramo = d && d.km > 0 ? u.camino.slice(0, d.km) : u.camino;
     const col = selc ? COL['ruta-sel'] : COL.ruta; const rec = R[u.codigo];
     if ((selc || S.rutas === 'ambas') && rec && rec.length > 1)
-      L.polyline(rec.map(c => [c[1], c[0]]), { color: col, weight: selc ? 2.4 : 1.4, opacity: selc ? .6 : .35, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(gRutas);
-    if (u.camino.length)
-      L.polyline([[u.y, u.x], ...u.camino.map(c => [c[1], c[0]])], { color: col, weight: selc ? 3 : 1.6, opacity: selc ? .95 : .55, dashArray: selc ? '8 5' : '5 5', interactive: false }).addTo(gRutas);
+      L.polyline(rec.map(c => [c[1], c[0]]), { color: col, weight: selc ? 2 : 1.1, opacity: selc ? .55 : .3, dashArray: '1 5', lineCap: 'round', interactive: false }).addTo(gRutas);
+    if (selc && u.camino.length > tramo.length)
+      L.polyline(u.camino.slice(tramo.length - 1).map(c => [c[1], c[0]]), { color: col, weight: 1.6, opacity: .4, dashArray: '2 6', interactive: false }).addTo(gRutas);
+    L.polyline([[u.y, u.x], ...tramo.map(c => [c[1], c[0]])], { color: col, weight: selc ? 2.6 : 1.2, opacity: selc ? .95 : .45, dashArray: selc ? '8 5' : '4 4', interactive: false }).addTo(gRutas);
   }
   // bloqueos activos
   gBloq.clearLayers();
@@ -1166,7 +1222,8 @@ function dibujarMapa(s){
     const h = p.limite_min - s.reloj.simulado_min; const c = sem(h, U.holgV, U.holgA);
     const col = c === 'ok' ? COL['ped-ok'] : c === 'warn' ? COL['ped-warn'] : COL['ped-bad'];
     const tip = `<b>${esc(p.pedido)}</b>${p.id !== p.pedido ? ' (parte ' + esc(p.id) + ')' : ''}<br>${p.cantidad} paq. · plazo ${p.plazo_h} h · límite ${fmtFecha(aFecha(s, p.limite_min))}<br>Holgura ${fmtMin(h)} · ${p.estado.replace('_', ' ')}${p.unidad ? ' · ' + p.unidad : ''}`;
-    const est = { radius: 3 + Math.min(5, p.cantidad / 3), color: COL['map-bg'], weight: 1.2, fillColor: col, fillOpacity: p.estado === 'pendiente' ? .6 : .95 };
+    // tamaño fijo (no depende de la cantidad: un pedido grande ya no tapa a los vecinos); la cantidad, al pasar el mouse
+    const est = { radius: 4.5, color: COL['map-bg'], weight: 1.2, fillColor: col, fillOpacity: p.estado === 'pendiente' ? .6 : .95 };
     if (!mPed[p.id]) mPed[p.id] = L.circleMarker([p.y, p.x], est).addTo(gPed).bindTooltip(tip);
     else { mPed[p.id].setStyle(est); mPed[p.id].setTooltipContent(tip); }
   }
@@ -1233,8 +1290,8 @@ function reproducir(s, T){
 function interpolarEntreFotos(s){
   const K = S.K[S.tab] || (S.corrida[S.tab] || {}).factor || 1;
   const dtMin = Math.min(1.5, (performance.now() - S.recv[S.tab]) / 1000) * K / 60; const simNow = s.reloj.simulado_min + dtMin;
-  const comiendo = HORAS_ALIMENTACION.includes(aFecha(s, simNow).getHours());
-  for (const u of s.unidades){ const m = mUni[u.codigo]; if (!m || u.estado !== 'OPERATIVA' || comiendo || u.ocupado_hasta_min > simNow || !u.camino.length) continue;
+  const fecha = aFecha(s, simNow);
+  for (const u of s.unidades){ const m = mUni[u.codigo]; if (!m || u.estado !== 'OPERATIVA' || comeAhora(u, fecha) || u.ocupado_hasta_min > simNow || !u.camino.length) continue;
     let d = u.velocidad / 60 * dtMin, x = u.x, y = u.y, dir = null;
     for (const [tx, ty] of u.camino){ const r = Math.abs(tx - x) + Math.abs(ty - y); dir = direccion(x, y, tx, ty) || dir;
       if (r <= d){ x = tx; y = ty; d -= r; } else { x += Math.sign(tx - x) * d; y += Math.sign(ty - y) * d; break; } }
@@ -1261,7 +1318,7 @@ function pintarSimulacion(){
   const pausa = s && s.reloj.pausado && s.estado_corrida === 'EN_EJECUCION';   // replanificación en el instante: el reloj espera
   $('#rbState').textContent = pausa ? 'Replanificando · reloj en pausa' : st[0]; $('#rbState').className = 'chip ' + (pausa ? '' : st[1]);
   const obs = S.rol !== 'control', corre = !!(s && s.estado_corrida === 'EN_EJECUCION');
-  $('#btnFinalizar').disabled = !corre || obs; $('#btnReporte').disabled = !s || corre;
+  $('#btnFinalizar').disabled = !corre || obs; $('#btnReporte').disabled = !s;   // también con la corrida en curso: reporte parcial al instante
   $('#btnFinalizar').textContent = S.tab === 'DIA_A_DIA' ? 'Cerrar operaciones' : 'Finalizar';
   $('#btnRegistroLnk').hidden = S.tab !== 'DIA_A_DIA';
   $('#emptyState').classList.toggle('on', !s);
@@ -1273,24 +1330,23 @@ function pintarSimulacion(){
                                  : 'Vuelve a los escenarios para elegir la fecha y la hora de inicio.';
   $('#emBtn').hidden = iniciando;
   $('#tbEstado').textContent = $('#rbState').textContent; $('#tbEstado').className = $('#rbState').className;
-  if (!s){ for (const id of ['#tbSimFH', '#tbSimDur', '#tbActFH', '#tbActDur', '#tbIni']) $(id).textContent = '—';
-    $('#tbSimDia').textContent = ''; $('#tbTurno').textContent = ''; $('#tbNota').hidden = true; $('#tbPgFill').style.width = '0'; return; }
+  if (!s){ for (const id of ['#tbSimFH', '#tbSimDur', '#tbActFH', '#tbActDur']) $(id).textContent = '—';
+    $('#tbNota').hidden = true; $('#tbPgFill').style.width = '0'; return; }
   const ahora = s.reloj.ahora_min ?? s.reloj.simulado_min;   // minuto del reloj de la corrida
   const d = aFecha(s, ahora); const tc = ahora - s.reloj.inicio_min; const fin = c.fin_real_ms || s.reloj.real_ms;
-  // Tablero: los cuatro tiempos al minuto, uno debajo del otro, con pocas letras.
+  // Tablero: los cuatro tiempos al minuto con pocas letras: el título del grupo va sobre su borde,
+  // la fecha y hora se entiende sola y la duración lleva el ícono de cronómetro.
   // En la operación día a día con ritmo ×1 el tiempo de la operación ES el real (empieza ahora).
   const dia = S.tab === 'DIA_A_DIA', real = dia && +c.factor === 1;
-  $('#tbSimL').textContent = dia ? 'OPERACIÓN' : 'SIMULACIÓN';
+  $('#tbSimL').textContent = dia ? 'Operación' : 'Simulación';
   $('#tbSimFH').textContent = fmtFecha(d);
   $('#tbSimDur').textContent = fmtDurCorta(tc);
   const semana = d.toLocaleDateString('es-PE', { weekday: 'long' });
   // Al cumplirse los 5 días el reloj marca las 00:00 del día siguiente: se rotula como el fin, no como un «día 6»
   const finDe5 = S.tab === 'SIM_5D' && tc >= 5 * 1440;
-  $('#tbSimDia').textContent = (dia ? '' : finDe5 ? 'fin de los 5 días · ' : 'día ' + (Math.floor(tc / 1440) + 1) + ' · ') + semana;
-  $('#tbTurno').innerHTML = turnoDe(d) + (HORAS_ALIMENTACION.includes(d.getHours()) ? '<span class="tag-ali">alimentación</span>' : '');
+  $('#tbSimFH').title = (dia ? '' : finDe5 ? 'Fin de los 5 días · ' : 'Día ' + (Math.floor(tc / 1440) + 1) + ' · ') + semana + ' · ' + turnoDe(d) + ' · inicio ' + fmtFecha(new Date(c.inicio_ms));
   $('#tbActFH').textContent = fmtFecha(new Date());
   $('#tbActDur').textContent = fmtDurCorta((fin - c.inicio_real_ms) / 60000);
-  $('#tbIni').textContent = fmtFecha(new Date(c.inicio_ms));
   $('#tbNota').hidden = !dia;
   $('#tbNota').textContent = real ? 'La hora de la operación es la hora real.' : `Demostración: la operación va ${c.factor} veces más rápido que el reloj real.`;
   // avance dentro del horizonte
@@ -1389,11 +1445,26 @@ function filaUnidad(u, s, t){
   if (d) det.push(`→ <b>${esc(d.lugar)}</b>${d.salida_min !== null && d.salida_min > t ? ` · sale ${hora(s, d.salida_min)} (en ${fmtMin(d.salida_min - t)})` : ''} · llega ${hora(s, d.llegada_min)} (en ${fmtMin(d.llegada_min - t)}, ${d.km} km)`);
   if (o.lugar) det.push(`desde <b>${esc(o.lugar)}</b>${o.salida_min !== null && o.salida_min !== undefined ? ` · salió ${hora(s, o.salida_min)} (hace ${fmtMin(t - o.salida_min)}, ${num(o.km)} km)` : o.llegada_min !== null && o.llegada_min !== undefined ? ` · llegó ${hora(s, o.llegada_min)}` : ''}`);
   det.push(`recorridos ${num(u.km)} km · por recorrer ${u.km_por_recorrer ?? 0} km · última recarga ${u.ultima_recarga || '—'}`);
-  // Una línea: dibujo con el color de su estado, código, estado y próxima parada, carga y % sobre el semáforo
-  const resumen = e.t + (d ? ` · → ${esc(d.lugar)} ${hora(s, d.llegada_min)}` : '');
+  // Una línea: dibujo con el color de su estado, código, estado y próxima parada con los minutos y los km que le
+  // faltan para llegar (a la vista, sin desplegar), carga y % sobre el semáforo
+  const resumen = e.t + (d ? ` · → ${esc(d.lugar)} · ${fmtMin(Math.max(0, d.llegada_min - t))} · ${d.km} km` : '');
+  // Unidad elegida: los envíos y productos que lleva a bordo y los que tiene planificados (en orden de entrega)
+  if (S.sel === u.codigo) det.unshift(enviosDeUnidad(u, s, t));
   return `<div class="urow${S.sel === u.codigo ? ' sel' : ''}" data-u="${u.codigo}" role="button" tabindex="0"><span class="ug" style="--c:${estiloUnidad(claseUnidad(u)).c}">${svgVeh(u.tipo)}</span>`
     + `<span class="uc">${u.codigo}</span><span class="ue" title="${resumen}">${resumen}</span><span class="mono uq">${u.carga}/${u.capacidad}${pctSem(ocu, semLlenado(ocu)).replace('class="pct"', 'class="pct chico"')}</span>`
-    + `<button class="umas" data-mas aria-expanded="${abierta}" title="${abierta ? 'Ocultar' : 'Ver'} el detalle"><i class="chev"></i></button>${abierta ? `<span class="ud">${det.join('<br>')}</span>` : ''}</div>`;
+    + `<button class="umas" data-mas aria-expanded="${abierta}" title="${abierta ? 'Ocultar' : 'Ver'} el detalle"><i class="chev"></i></button>${abierta || S.sel === u.codigo ? `<span class="ud">${det.join('<br>')}</span>` : ''}</div>`;
+}
+/* Envíos y productos de una unidad: los que lleva a bordo ahora y los que recogerá para entregar después. */
+function enviosDeUnidad(u, s, t){
+  const parte = id => s.pedidos.find(q => q.id === id);
+  const fila = (id, extra) => { const p = parte(id); return `<span class="mono">${esc(p ? p.pedido : id)}</span>${p && p.id !== p.pedido ? ' (parte)' : ''} · ${p ? p.cantidad : '?'} prod.${p ? ' · <span class="mono">' + esc(productos(p.id, p.cantidad)) + '</span>' : ''}${extra || ''}`; };
+  const bordo = u.a_bordo.map(id => { const pa = u.paradas.find(x => x.tipo === 'ENTREGA' && x.id === id);
+    return fila(id, pa && pa.llegada_min !== null && pa.llegada_min !== undefined ? ` · entrega ≈ ${hora(s, pa.llegada_min)}` : ''); });
+  const luego = u.paradas.filter(x => x.tipo === 'ENTREGA' && !u.a_bordo.includes(x.id))
+    .map(x => fila(x.id, x.llegada_min !== null && x.llegada_min !== undefined ? ` · entrega ≈ ${hora(s, x.llegada_min)}` : ''));
+  const prods = u.a_bordo.reduce((a, id) => a + ((parte(id) || {}).cantidad || 0), 0);
+  return `<span class="u-env"><b>A bordo: ${u.a_bordo.length} envío${u.a_bordo.length === 1 ? '' : 's'} · ${prods} productos</b>${bordo.length ? '<br>' + bordo.join('<br>') : ''}`
+    + (luego.length ? `<br><b>Planificados después (${luego.length})</b><br>${luego.slice(0, 12).join('<br>')}${luego.length > 12 ? '<br>y ' + (luego.length - 12) + ' más' : ''}` : '') + '</span>';
 }
 const abiertos = new Set(['AUTO']);
 function pintarFlota(s){
@@ -1432,7 +1503,7 @@ function chipsSemaforo(id, lista, conjunto){
   $(id).innerHTML = lista.map(([k, n]) => `<button class="fchip" data-v="${k}" aria-pressed="${conjunto.has(k)}"><i style="background:${color(k)}"></i>${n}</button>`).join('');
 }
 function refiltrar(){ const s = S.snap[S.tab]; pintarFlota(s); pintarAlmacenes(s); if (s) dibujarMapa(s); pintarFiltroRapido(s); }
-/* Filtro rápido del tablero: una fila con los tipos de unidad y otra con los colores del
+/* Filtro rápido (columna izquierda del mapa, en lista vertical): los tipos de unidad y los colores del
    semáforo, a un clic. Es el MISMO filtro de la sección Flota (S.fl): se refleja en el mapa y en la lista. Desde «todos»,
    un clic deja solo ese; después, cada clic agrega o quita; sin ninguno, vuelven todos. */
 const TIPOS_RAPIDO = ['AUTO', 'MOTO', 'BICICLETA'], SEM_RAPIDO = ['vacio', 'bad', 'warn', 'ok'], SEM_TODOS = SEM_UNI.map(x => x[0]);
@@ -1447,7 +1518,8 @@ function pintarFiltroRapido(s){
   contarFiltroRapido(s);
 }
 /* Solo el contador (cada segundo): repintar los botones podría perder un clic a medio hacer. */
-function contarFiltroRapido(s){ $('#tbCuenta').textContent = s ? `${s.unidades.filter(u => pasaFiltroUnidad(u, s)).length} de ${s.unidades.length} unidades` : ''; }
+function contarFiltroRapido(s){ const n = s ? s.unidades.filter(u => pasaFiltroUnidad(u, s)).length : 0;
+  $('#tbCuenta').textContent = s ? `${n}/${s.unidades.length}` : ''; $('#tbCuenta').title = s ? `${n} de ${s.unidades.length} unidades cumplen el filtro` : ''; }
 function elegirRapido(conj, todos, k){
   if (k === 'ALL'){ todos.forEach(x => conj.add(x)); return; }
   if (todos.every(x => conj.has(x))){ conj.clear(); conj.add(k); return; }
@@ -1544,12 +1616,12 @@ $('#whs').addEventListener('click', e => {
   if (b){ const k = c.dataset.alm; S.wh.abierto[k] = S.wh.abierto[k] === b.dataset.tab ? null : b.dataset.tab; pintarAlmacenes(S.snap[S.tab]); return; }
   enfocarAlmacen(c.dataset.alm, false);
 });
-/* Selecciona un almacén: lo resalta en el panel y lo enfoca en el mapa. */
+/* Selecciona un almacén: lo resalta en el panel y en el mapa (sin acercar). */
 function enfocarAlmacen(codigo, desdeMapa){
   S.wh.sel = codigo; const a = ALMACENES.find(v => v.codigo === codigo);
   if (desdeMapa) abrirPestana('alm');
-  pintarAlmacenes(S.snap[S.tab]);
-  if (a) map.flyTo([a.y, a.x], Math.max(map.getZoom(), 3.5), { duration: .6 });
+  pintarAlmacenes(S.snap[S.tab]); if (S.snap[S.tab]) dibujarAlmacenes(S.snap[S.tab]);
+  if (a) resaltarEnMapa([a.y, a.x]);
   if (desdeMapa){ const el = document.querySelector(`.wh-card[data-alm="${codigo}"]`); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 }
 
@@ -1603,7 +1675,7 @@ $('#envX').onchange = () => { S.env.x = +$('#envX').value; pintarEnvios(S.snap[S
 $('#envBuscar').oninput = () => { S.env.q = $('#envBuscar').value; pintarEnvios(S.snap[S.tab]); };
 function abrirDetalle(codigo, centrar){
   S.sel = codigo; $('#drawer').classList.add('on'); const s = S.snap[S.tab]; if (s){ pintarDetalle(s); dibujarMapa(s); pintarFlota(s); }
-  if (centrar && mUni[codigo]) map.flyTo(mUni[codigo].getLatLng(), Math.max(map.getZoom(), 3.5), { duration: .6 });
+  if (centrar && mUni[codigo]) resaltarEnMapa(mUni[codigo].getLatLng());
 }
 $('#drBody').addEventListener('click', e => { const t = e.target.closest('[data-env]'); if (t) seleccionarEnvio(t.dataset.env, true); });
 $('#drClose').onclick = () => { S.sel = null; $('#drawer').classList.remove('on'); const s = S.snap[S.tab]; if (s){ dibujarMapa(s); pintarFlota(s); } };
@@ -1625,6 +1697,7 @@ function pintarDetalle(s){
       <dt>Posición</dt><dd class="mono">(${u.x}, ${u.y})</dd>
       <dt>Carga</dt><dd>${u.carga} / ${u.capacidad} paq. (${occ.toFixed(0)} %) ${semTag(semLlenado(occ))}<div class="bar"><i class="${semLlenado(occ)}" style="width:${occ}%"></i></div></dd>
       <dt>Velocidad</dt><dd>${u.velocidad} km/h</dd>
+      <dt>Alimentación</dt><dd>${[0, 8, 16].map(k => (7 + (u.comida_desfase_h ?? 4) + k) % 24).sort((a, b) => a - b).map(h => pad(h) + ':00').join(', ')} (1 h por turno)</dd>
       <dt>Ocupado hasta</dt><dd>${u.ocupado_hasta_min > s.reloj.simulado_min ? fmtFecha(aFecha(s, u.ocupado_hasta_min)) : 'Libre'}</dd>
       <dt>Recorrido</dt><dd>${num(u.km)} km</dd></dl>
     <div><div class="sec-t">Productos a bordo (clic: ruta del envío)</div><div class="tags" id="drABordo">${u.a_bordo.length ? u.a_bordo.map(a => `<span class="lnk" data-env="${esc(a)}">${esc(a)}</span>`).join('') : '<span class="help">Ninguno</span>'}</div></div>
@@ -1742,8 +1815,8 @@ function pintarEnvioSel(enfocar, enfocarParte){
   $$('#fichaEnvio [data-fe-u]').forEach(b => b.onclick = () => abrirDetalle(b.dataset.feU, true));
   if (enfocarParte){   // La unidad de la parte, o el destino si todavía no tiene unidad
     const p = h.partes.find(q => q.id === enfocarParte); const m = p && p.estado !== 'entregado' && p.unidad && mUni[p.unidad];
-    map.flyTo(m ? m.getLatLng() : [h.y, h.x], Math.max(map.getZoom(), 3.5), { duration: .6 });
-  } else if (enfocar) map.flyToBounds(L.latLngBounds(lim).pad(.15), { duration: .6, maxZoom: 4 });
+    resaltarEnMapa(m ? m.getLatLng() : [h.y, h.x]);
+  } else if (enfocar) resaltarEnMapa([h.y, h.x]);
 }
 /* Buscador: coincidencias entre unidades, pedidos, partes y productos de la instantánea. */
 function buscarEnCorrida(q){
@@ -2078,7 +2151,10 @@ let ultimoReporte = null;
 async function abrirReporte(e){
   const s = S.snap[e]; if (!s) return; let r; try { r = await api('GET', `/api/corridas/${e}/reporte`); } catch (err){ toast(err.message, true); return; }
   ultimoReporte = r; const col = s.estado_corrida === 'COLAPSO'; const I = s.indicadores; const P = I.entregas_por_plazo;
-  $('#repT').textContent = 'Reporte de cierre · ' + ESC_INFO[e].titulo; $('#repChip').textContent = col ? 'Colapso logístico' : 'Finalizada'; $('#repChip').className = 'chip ' + (col ? 'col' : 'fin');
+  // El reporte se puede pedir en cualquier momento: con la corrida en curso es un corte parcial a la hora simulada actual
+  const enCurso = s.estado_corrida === 'EN_EJECUCION' || s.estado_corrida === 'PAUSADA';
+  $('#repT').textContent = (enCurso ? 'Reporte parcial · ' : 'Reporte de cierre · ') + ESC_INFO[e].titulo;
+  $('#repChip').textContent = col ? 'Colapso logístico' : enCurso ? 'En curso · ' + fmtFecha(aFecha(s, s.reloj.simulado_min)) : 'Finalizada'; $('#repChip').className = 'chip ' + (col ? 'col' : enCurso ? 'run' : 'fin');
   $('#repBody').innerHTML = `${col ? `<div class="col-box"><b>Colapso logístico el ${fmtFecha(aFecha(s, s.colapso.simulado_min))}, a las ${(r.horas).toFixed(1)} h de operación</b>
       <span>Pedido <span class="mono">${esc(s.colapso.pedido)}</span>${s.colapso.unidad ? ' · unidad ' + esc(s.colapso.unidad) : ' · sin unidad asignada'}</span><span>Causa: ${esc(s.colapso.causa)}</span></div>` : ''}
     <div class="rep-kpis">
@@ -2092,8 +2168,8 @@ async function abrirReporte(e){
       <div><div class="l">Averías · trasvases</div><div class="v">${I.averias} · ${I.trasvases}</div></div>
     </div>
     <div class="g2">
-      <div><div class="sec-t">Por tipo de unidad</div><table class="t"><thead><tr><th>Tipo</th><th class="n">Unid.</th><th class="n">km</th><th class="n">Costo</th><th class="n">Uso</th></tr></thead><tbody>
-        ${r.porTipo.map(p => `<tr><td>${TIPOS[p.tipo].nombre}</td><td class="n">${p.unidades}</td><td class="n">${num(p.km)}</td><td class="n">${soles(p.costo)}</td><td class="n">${p.utilizacion.toFixed(1)} %</td></tr>`).join('')}</tbody></table></div>
+      <div><div class="sec-t">Por tipo de unidad</div><table class="t"><thead><tr><th>Tipo</th><th class="n" title="Unidades que recorrieron algún km / unidades del tipo">Usadas</th><th class="n">km</th><th class="n">Costo</th><th class="n">Uso</th></tr></thead><tbody>
+        ${r.porTipo.map(p => `<tr><td>${TIPOS[p.tipo].nombre}</td><td class="n">${p.usadas ?? '—'} / ${p.unidades}</td><td class="n">${num(p.km)}</td><td class="n">${soles(p.costo)}</td><td class="n">${p.utilizacion.toFixed(1)} %</td></tr>`).join('')}</tbody></table></div>
       <div><div class="sec-t">Por plazo comprometido</div><table class="t"><thead><tr><th>Plazo</th><th class="n">Entregas</th><th class="n">En plazo</th><th class="n">%</th></tr></thead><tbody>
         ${Object.entries(P).map(([h, v]) => `<tr><td>${h === '36' ? 'Regular 36 h' : 'Priorizado ' + h + ' h'}</td><td class="n">${v.entregas}</td><td class="n">${v.en_plazo}</td><td class="n">${v.entregas ? (100 * v.en_plazo / v.entregas).toFixed(1) : '—'}</td></tr>`).join('')}</tbody></table></div>
     </div>
@@ -2111,7 +2187,7 @@ function tablaUltimoPlan(s, r){
     ${filas.length ? `<div style="max-height:320px;overflow:auto"><table class="t"><thead><tr><th>Unidad</th><th class="n">#</th><th>Parada</th><th>Pedido o almacén</th><th>Lugar</th><th class="n">Paq.</th><th>Llegada estimada</th></tr></thead><tbody>${filas.join('')}</tbody></table></div>` : '<p class="help">Al cierre ninguna unidad tenía paradas pendientes.</p>'}</div>`;
 }
 $('#repCsv').onclick = () => { const r = ultimoReporte; if (!r) return;
-  const filas = [['tipo', 'unidades', 'km', 'costo', 'utilizacion_pct'], ...r.porTipo.map(p => [p.tipo, p.unidades, p.km.toFixed(1), p.costo.toFixed(1), p.utilizacion.toFixed(1)])];
+  const filas = [['tipo', 'unidades', 'usadas', 'km', 'costo', 'utilizacion_pct'], ...r.porTipo.map(p => [p.tipo, p.unidades, p.usadas ?? '', p.km.toFixed(1), p.costo.toFixed(1), p.utilizacion.toFixed(1)])];
   if (r.plan){ filas.push([], ['ultima_planificacion_aplicada_min', r.plan.aplicado_min], ['unidad', 'orden', 'parada', 'pedido_o_almacen', 'x', 'y', 'cantidad', 'llegada_min']);
     for (const u of r.plan.unidades) u.paradas.forEach((p, i) => filas.push([u.codigo, i + 1, p.tipo, p.pedido || p.lugar, p.x, p.y, p.cantidad ?? '', p.llegada_min ?? ''])); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([filas.map(x => x.join(',')).join('\n')], { type: 'text/csv' })); a.download = 'reporte_' + S.tab.toLowerCase() + '.csv'; a.click(); };

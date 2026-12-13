@@ -53,6 +53,7 @@ class Compartido {
         int tarde;                // PRODUCTOS que llegan después de su hora límite
         int cambiosDeUnidad;     // entregas que cambian de unidad frente al plan vigente
         double faltaHolguraH;     // horas de margen que faltan (entregas a tiempo con margen < holgura)
+        double esperaProductoH;   // productos × horas desde el instante de planificación hasta su entrega
         boolean factible = true;
         String motivo;
         double[] llegada;     // por parada: llegada (en ENTREGA, cuando se puede atender)
@@ -86,6 +87,7 @@ class Compartido {
         Contexto cx = Contexto.actual();
         Contexto.Inicio ini = cx.inicioDe(r.unidad);
         TipoUnidad tipo = r.unidad.tipo;
+        double comida = cx.comida(r.unidad);   // hora de alimentación de ESTA unidad
         int n = r.paradas.size();
         EvalRuta e = new EvalRuta();
         e.llegada = new double[n];
@@ -138,13 +140,13 @@ class Compartido {
             }
             int qx = p.x(), qy = p.y();
             if (p.tipo == TipoParada.ENTREGA) {   // destino bloqueado con la regla NODO_VECINO
-                int[] punto = cx.puntoDeEntrega(px, py, qx, qy, reloj, cx.velocidad(tipo));
+                int[] punto = cx.puntoDeEntrega(px, py, qx, qy, reloj, cx.velocidad(tipo), comida);
                 qx = punto[0];
                 qy = punto[1];
             }
-            double d = cx.distanciaTramo(px, py, qx, qy, reloj, cx.velocidad(tipo));
+            double d = cx.distanciaTramo(px, py, qx, qy, reloj, cx.velocidad(tipo), comida);
             double salida = reloj;
-            reloj = cx.avanzar(reloj, d / cx.velocidad(tipo));
+            reloj = cx.avanzar(reloj, d / cx.velocidad(tipo), comida);
             km += d;
             if (registro != null && d > 0)
                 registro.add(new Hito(Hito.Tipo.TRAMO, salida, reloj, px, py, qx, qy, null, 0));
@@ -156,7 +158,7 @@ class Compartido {
                     reloj = cx.esperaDestino(qx, qy, reloj);
                     e.llegada[i] = reloj;
                     registrarLlegada(e, cx, ped, reloj);
-                    double fin = cx.avanzar(reloj, HORAS_ENTREGA);
+                    double fin = cx.avanzar(reloj, HORAS_ENTREGA, comida);
                     if (registro != null) registro.add(new Hito(Hito.Tipo.ENTREGA, reloj, fin, qx, qy, qx, qy, p, p.cantidad));
                     reloj = fin;
                     carga -= p.cantidad;
@@ -169,7 +171,7 @@ class Compartido {
                     if (a < 0) e.infactible("almacén fuera del contexto");
                     else e.usoAlmacen[a] += seg;
                     carga += seg;
-                    double fin = cx.avanzar(reloj, HORAS_RECARGA);
+                    double fin = cx.avanzar(reloj, HORAS_RECARGA, comida);
                     if (registro != null) registro.add(new Hito(Hito.Tipo.RECARGA, reloj, fin, qx, qy, qx, qy, p, seg));
                     reloj = fin;
                     if (carga > tipo.capacidadMaxima) e.infactible("capacidad");
@@ -178,7 +180,7 @@ class Compartido {
                 default: {   // TRASVASE
                     e.llegada[i] = reloj;
                     Contexto.Averiada av = cx.averiadas.get(p.unidadAveriada);
-                    double fin = cx.avanzar(reloj, HORAS_TRASVASE);
+                    double fin = cx.avanzar(reloj, HORAS_TRASVASE, comida);
                     if (av == null || fin > av.hastaH) e.infactible("trasvase fuera de tiempo");
                     if (trasvasados == null) trasvasados = new HashSet<>();
                     int seg = 0;
@@ -199,9 +201,9 @@ class Compartido {
         }
         // Regreso al almacén más cercano
         Contexto.AlmacenPlan fin = cx.almacenMasCercano(px, py, reloj);
-        double d = cx.distanciaTramo(px, py, fin.almacen.x, fin.almacen.y, reloj, cx.velocidad(tipo));
+        double d = cx.distanciaTramo(px, py, fin.almacen.x, fin.almacen.y, reloj, cx.velocidad(tipo), comida);
         double salida = reloj;
-        reloj = cx.avanzar(reloj, d / cx.velocidad(tipo));
+        reloj = cx.avanzar(reloj, d / cx.velocidad(tipo), comida);
         km += d;
         if (registro != null) {
             if (d > 0) registro.add(new Hito(Hito.Tipo.TRAMO, salida, reloj, px, py, fin.almacen.x, fin.almacen.y, null, 0));
@@ -225,6 +227,8 @@ class Compartido {
         }
         // Holgura de seguridad: solo S
         e.costo += e.faltaHolguraH * cx.penalidadHolgura;
+        // Uso de la flota: entregar antes es mejor (solo S)
+        e.costo += e.esperaProductoH * cx.costoEsperaHora;
         return e;
     }
 
@@ -232,6 +236,7 @@ class Compartido {
      *  tarde (H se cuenta en productos); si llega a tiempo, el margen que le falta
      *  para la holgura de seguridad suma en faltaHolguraH. */
     private static void registrarLlegada(EvalRuta e, Contexto cx, Pedido ped, double llegada) {
+        if (cx.conEstado) e.esperaProductoH += ped.cantidad * Math.max(0, llegada);
         if (llegada > ped.horaLimite()) e.tarde += ped.cantidad;
         else if (cx.conEstado && cx.holguraH > 0) {
             // El margen se mide hasta la hora límite EFECTIVA: si el destino se
