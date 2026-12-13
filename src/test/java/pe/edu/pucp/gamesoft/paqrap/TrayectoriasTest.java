@@ -101,6 +101,7 @@ class TrayectoriasTest {
         c.horizonteMin = 600;
         c.bloqueMin = 120;
         c.adelantoMin = 60;
+        c.costoEsperaHora = 0;   // sin costo de espera los pedidos ocupan los 600 min y hay varios bloques con adelanto
         return c;
     }
 

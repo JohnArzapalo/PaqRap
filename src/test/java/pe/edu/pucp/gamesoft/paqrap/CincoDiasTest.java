@@ -59,6 +59,7 @@ class CincoDiasTest {
         cx.conEstado = true;
         cx.holguraH = 1.0;
         cx.penalidadHolgura = 200;
+        cx.costoEsperaHora = 0;   // se aísla la holgura (el costo de espera tiene su prueba en UsoDeFlotaTest)
         cx.alimentacion = false;
         Contexto.usar(cx);
         Compartido.EvalRuta e = Compartido.evaluarRuta(r);

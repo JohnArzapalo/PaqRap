@@ -669,6 +669,7 @@ final class ExperimentoSimulacion {
         c.holguraMin = b.holguraMin;
         c.inicioMin = b.inicioMin;
         c.penalidadHolgura = b.penalidadHolgura;
+        c.costoEsperaHora = b.costoEsperaHora;
         c.umbralUrgenciaH = b.umbralUrgenciaH;
         c.tamanoParcial = b.tamanoParcial;
         c.averias = b.averias;

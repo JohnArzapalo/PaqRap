@@ -189,31 +189,40 @@ final class MapaVial {
      * de la ventana se evita en todo el tramo.
      */
     double distanciaTramo(int x1, int y1, int x2, int y2, double tH, double v) {
-        return distanciaTramo(x1, y1, x2, y2, tH, v, false);
+        return distanciaTramo(x1, y1, x2, y2, tH, v, Double.NaN);
     }
 
     /** Igual, pero si hay alimentación la llegada estimada incluye las paradas de
      *  1 h (03, 11, 19 h) que caen en el viaje: la ventana del tramo es la real. */
     double distanciaTramo(int x1, int y1, int x2, int y2, double tH, double v, boolean alimentacion) {
-        int[] rango = rangoTramo(x1, y1, x2, y2, tH, v, alimentacion);
+        return distanciaTramo(x1, y1, x2, y2, tH, v, alimentacion ? Contexto.DESFASE_COMUN_H : Double.NaN);
+    }
+
+    /** Igual, con la alimentación de la unidad: comida = horas desde el cambio de turno (NaN: sin alimentación). */
+    double distanciaTramo(int x1, int y1, int x2, int y2, double tH, double v, double comida) {
+        int[] rango = rangoTramo(x1, y1, x2, y2, tH, v, comida);
         return distancia(x1, y1, x2, y2, rango[0], rango[1]);
     }
 
     /** Camino del tramo (mismo criterio que distanciaTramo), origen y destino incluidos. */
     List<Integer> caminoTramo(int x1, int y1, int x2, int y2, double tH, double v) {
-        return caminoTramo(x1, y1, x2, y2, tH, v, false);
+        return caminoTramo(x1, y1, x2, y2, tH, v, Double.NaN);
     }
 
     List<Integer> caminoTramo(int x1, int y1, int x2, int y2, double tH, double v, boolean alimentacion) {
-        int[] rango = rangoTramo(x1, y1, x2, y2, tH, v, alimentacion);
+        return caminoTramo(x1, y1, x2, y2, tH, v, alimentacion ? Contexto.DESFASE_COMUN_H : Double.NaN);
+    }
+
+    List<Integer> caminoTramo(int x1, int y1, int x2, int y2, double tH, double v, double comida) {
+        int[] rango = rangoTramo(x1, y1, x2, y2, tH, v, comida);
         return camino(x1, y1, x2, y2, rango[0], rango[1]);
     }
 
-    private int[] rangoTramo(int x1, int y1, int x2, int y2, double tH, double v, boolean alimentacion) {
+    private int[] rangoTramo(int x1, int y1, int x2, int y2, double tH, double v, double comida) {
         int i1 = intervalo(tH), i2 = i1;
         double d = distancia(x1, y1, x2, y2, i1, i2);
         for (int k = 0; k < 3; k++) {
-            double llegada = alimentacion ? Contexto.finConAlimentacion(tH, d / v) : tH + d / v;
+            double llegada = Double.isNaN(comida) ? tH + d / v : Contexto.finConAlimentacion(tH, d / v, comida);
             int nuevo = intervalo(llegada);
             if (nuevo <= i2) break;
             i2 = nuevo;

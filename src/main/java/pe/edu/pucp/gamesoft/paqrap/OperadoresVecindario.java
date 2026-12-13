@@ -237,8 +237,8 @@ final class OperadoresVecindario {
     static Pieza mejorPieza(Solucion s, List<RutaAlg> rutas, Pedido p) {
         Contexto cx = Contexto.actual();
         PosicionInsercion entera = mejorInsercion(s, rutas, p);
-        if (!cx.reparto || !p.enAlmacen() || p.cantidad < 2 || (entera != null && entera.deltaTarde == 0))
-            return Pieza.entera(entera);
+        if (!cx.reparto || !p.enAlmacen() || p.cantidad < 2) return Pieza.entera(entera);
+        if (entera != null && entera.deltaTarde == 0) return piezaPorUsoDeFlota(s, rutas, p, entera, cx);
         PosicionInsercion cualquiera = null;
         int nCualquiera = 0;
         for (int n = p.cantidad - 1; n >= 1; n--) {
@@ -249,6 +249,28 @@ final class OperadoresVecindario {
         }
         if (entera != null) return Pieza.entera(entera);
         return cualquiera == null ? null : conResto(cualquiera, p, nCualquiera, cx);
+    }
+
+    /**
+     * Uso de la flota: la entrega cabe entera y a tiempo, pero quizá conviene que una
+     * unidad pequeña (moto o bicicleta) lleve una pieza de su capacidad y la entregue antes. Se
+     * compara el costo POR PRODUCTO (km, espera y penalidades del evaluador común) de la entrega
+     * entera con el de una pieza de 8 o de 4 productos a tiempo; gana el menor. El resto queda para
+     * la siguiente inserción. Sin costo de espera (plan.costo_espera_hora = 0) va entera, como antes.
+     */
+    private static Pieza piezaPorUsoDeFlota(Solucion s, List<RutaAlg> rutas, Pedido p, PosicionInsercion entera, Contexto cx) {
+        if (!cx.conEstado || cx.costoEsperaHora <= 0) return Pieza.entera(entera);
+        Pieza mejor = Pieza.entera(entera);
+        double costoPorProducto = entera.deltaCosto / p.cantidad;
+        for (TipoUnidad t : TipoUnidad.values()) {
+            int n = t.capacidadMaxima;
+            if (n >= p.cantidad) continue;
+            PosicionInsercion pos = mejorInsercion(s, rutas, p.conCantidad(n));
+            if (pos == null || pos.deltaTarde > 0 || pos.deltaCosto / n >= costoPorProducto) continue;
+            costoPorProducto = pos.deltaCosto / n;
+            mejor = conResto(pos, p, n, cx);
+        }
+        return mejor;
     }
 
     private static Pieza conResto(PosicionInsercion pos, Pedido p, int n, Contexto cx) {

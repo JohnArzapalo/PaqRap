@@ -47,7 +47,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *    en el tipo 1, la unidad sigue con su carga. Encuentros entre dos
  *    unidades EN MOVIMIENTO: no implementados (mejora futura, 12.4).
  *  - Mantenimiento preventivo: la unidad no se planifica en su ventana.
- *  - Alimentación: 1 h por turno (03, 11 y 19 h), dondequiera que esté.
+ *  - Alimentación: 1 h por turno, dondequiera que esté; cada unidad a su hora (Contexto.desfaseComida).
  *  - Entregas parciales flexibles (10.3): estrategia "urgentes" (ver dividirUrgentes).
  *  - Planificación POR BLOQUES con adelanto (activa si bloqueMin > 0):
  *    en vez de replanificar cada Sa, el tiempo se divide en bloques de bloqueMin
@@ -89,6 +89,8 @@ class Simulador {
          *  empiezan el día 1). El horizonte se cuenta desde aquí. */
         double inicioMin = 0;
         double penalidadHolgura = Parametros.decimal("plan.penalidad_holgura", 200);
+        /** Soles por producto y hora de espera hasta la entrega (uso de la flota; solo S). */
+        double costoEsperaHora = Parametros.decimal("plan.costo_espera_hora", 3);
         boolean almacenesIntermedios = !"no".equalsIgnoreCase(Parametros.texto("almacenes.intermedios", "si"));
         boolean alimentacion = !"no".equalsIgnoreCase(Parametros.texto("turnos.alimentacion", "si"));
         /** Un pedido cuya hora límite EFECTIVA queda a menos de estos minutos de su
@@ -1381,6 +1383,7 @@ class Simulador {
         cx.penalidadCambio = cfg.penalidadEstabilidad;
         cx.holguraH = cfg.holguraMin / 60.0;
         cx.penalidadHolgura = cfg.penalidadHolgura;
+        cx.costoEsperaHora = cfg.costoEsperaHora;
         cx.alimentacion = cfg.alimentacion;
         cx.reparto = cfg.reparto;
         cx.velocidades.putAll(velocidades);   // cambios en caliente de ESTA simulación (P16)
@@ -1723,7 +1726,7 @@ class Simulador {
             for (ParadaAlg pa : r.paradas) if (pa.tipo == TipoParada.ENTREGA) asignacion.put(pa.pedido.id, un.u.codigo);
             List<Hito> hitos = new ArrayList<>();
             Compartido.evaluarRuta(r, hitos);
-            double v = velocidad(un.u.tipo);
+            double v = velocidad(un.u.tipo), comida = cx.comida(un.u);
             double retraso = 0;   // minutos de espera agregados (resguardo ante un bloqueo inmediato)
             for (Hito h : hitos) {
                 double ini = t + 60 * h.inicioH + retraso, fin = t + 60 * h.finH + retraso;
@@ -1731,13 +1734,13 @@ class Simulador {
                     case TRAMO: {
                         // Mismo camino que midió el planificador (distanciaTramo)
                         List<Integer> camino = cx.mapa != null
-                                ? cx.mapa.caminoTramo(h.x1, h.y1, h.x2, h.y2, cx.instanteBaseH + h.inicioH, v, cx.alimentacion)
+                                ? cx.mapa.caminoTramo(h.x1, h.y1, h.x2, h.y2, cx.instanteBaseH + h.inicioH, v, comida)
                                 : caminoManhattan(h.x1, h.y1, h.x2, h.y2);
                         un.eventos.add(new Evt(Evt.T.SALIDA, ini, h.x1, h.y1, List.of(), null, ini, h.x2 * 1000 + h.y2));
                         double anterior = ini;
                         for (int i = 1; i < camino.size(); i++) {
                             int nodo = camino.get(i);
-                            double tMin = t + 60 * cx.avanzar(h.inicioH, i / v) + retraso;
+                            double tMin = t + 60 * cx.avanzar(h.inicioH, i / v, comida) + retraso;
                             int nx = MapaVial.x(nodo), ny = MapaVial.y(nodo);
                             if (cx.mapa != null && i < camino.size() - 1 && un.encuentroMin == Double.POSITIVE_INFINITY
                                     && cx.mapa.bloqueado(nx, ny, tMin / 60.0)) {
@@ -1800,14 +1803,14 @@ class Simulador {
             double d = cx.mapa != null ? cx.mapa.distancia(x, y, a.x, a.y, salida / 60.0) : Compartido.distancia(x, y, a.x, a.y);
             if (d < dMin) { dMin = d; destino = a; }
         }
-        double v = velocidad(un.u.tipo), inicioH = salida / 60.0;
-        List<Integer> camino = cx.mapa != null ? cx.mapa.caminoTramo(x, y, destino.x, destino.y, inicioH, v, cx.alimentacion)
+        double v = velocidad(un.u.tipo), inicioH = salida / 60.0, comida = cx.comida(un.u);
+        List<Integer> camino = cx.mapa != null ? cx.mapa.caminoTramo(x, y, destino.x, destino.y, inicioH, v, comida)
                 : caminoManhattan(x, y, destino.x, destino.y);
         un.eventos.add(new Evt(Evt.T.SALIDA, salida, x, y, List.of(), null, salida, destino.x * 1000 + destino.y));
         double anterior = salida, llegada = salida;
         for (int i = 1; i < camino.size(); i++) {
             int nx = MapaVial.x(camino.get(i)), ny = MapaVial.y(camino.get(i));
-            llegada = 60 * (cx.alimentacion ? Contexto.finConAlimentacion(inicioH, i / v) : inicioH + i / v);
+            llegada = 60 * (Double.isNaN(comida) ? inicioH + i / v : Contexto.finConAlimentacion(inicioH, i / v, comida));
             if (cx.mapa != null && i < camino.size() - 1 && un.encuentroMin == Double.POSITIVE_INFINITY
                     && cx.mapa.bloqueado(nx, ny, llegada / 60.0)) un.encuentroMin = anterior;   // se detiene y se replanifica
             Evt paso = new Evt(Evt.T.NODO, llegada, nx, ny, null, null, llegada, 0);
@@ -1965,7 +1968,8 @@ class Simulador {
                  .valor("estado", un.estado.name()).valor("x", un.x).valor("y", un.y)
                  .valor("carga", carga).valor("capacidad", un.u.tipo.capacidadMaxima)
                  .valor("velocidad", velocidad(un.u.tipo)).valor("ocupado_hasta_min", un.ocupadoHasta)
-                 .valor("km", un.km).valor("ultima_recarga", un.ultimaRecarga);
+                 .valor("km", un.km).valor("ultima_recarga", un.ultimaRecarga)
+                 .valor("comida_desfase_h", Contexto.desfaseComida(un.u.codigo));
                 if (un.estado == EstadoUnidad.AVERIADA && un.averia != null)
                     j.valor("averia_tipo", un.averia.tipo).valor("averia_en_lugar_hasta_min", un.averia.enLugarHastaMin())
                      .valor("averia_disponible_min", un.averia.disponibleDesdeMin());
@@ -2280,10 +2284,10 @@ class Simulador {
                     .valor("simulado_min", tActual).valor("horas", horas).abrirArreglo("porTipo");
             for (TipoUnidad tipo : TipoUnidad.values()) {
                 double km = 0, mov = 0;
-                int n = 0;
-                for (Unidad un : unidades) if (un.u.tipo == tipo) { km += un.km; mov += un.km / velocidad(tipo); n++; }
+                int n = 0, usadas = 0;
+                for (Unidad un : unidades) if (un.u.tipo == tipo) { km += un.km; mov += un.km / velocidad(tipo); n++; if (un.km > 0) usadas++; }
                 if (n == 0) continue;
-                j.abrirObjeto(null).valor("tipo", tipo.name()).valor("unidades", n).valor("km", km)
+                j.abrirObjeto(null).valor("tipo", tipo.name()).valor("unidades", n).valor("usadas", usadas).valor("km", km)
                  .valor("costo", km * tipo.costoPorKilometro)
                  .valor("utilizacion", horas == 0 ? 0 : 100 * mov / (n * horas)).cerrarObjeto();
             }
