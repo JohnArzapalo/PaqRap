@@ -1,6 +1,6 @@
-# CLAUDE.md — PaqRap (1INF54, PUCP, Eq5E)
+# CONTEXTO.md — PaqRap (1INF54, PUCP, Eq5E)
 
-Contexto para Claude Code. Léelo completo antes de tocar el código. Responde y documenta **en español**.
+Contexto del proyecto para cualquier persona que vaya a trabajar con él: integrantes del equipo, jefes de práctica o quien retome el código. Léelo completo antes de tocar el código. Se responde y se documenta **en español**.
 
 ## 1. Qué es el proyecto
 
@@ -110,14 +110,14 @@ Fuentes: enunciado, hoja de preguntas y respuestas (P&R) e indicaciones del prof
   - avería desde un menú sobre el vehículo (clic derecho), con la confirmación ahí mismo;
   - panel con pestañas, plegado al inicio y de 420 px; filas compactas en Flota, Almacenes y Envíos; rango de km en el filtro de distancia.
   - Hay 124 pruebas.
-- **Etapa 39, entregable final** (`sol.final.v02/sol_final_v02.zip`, sin `CLAUDE.md`; no está en git): comentarios depurados (sin números de etapa, SI-nn ni criterios del formulario; las líneas «Supuestos» del Javadoc se quitaron) e integrantes (Jose, John, Kevin y Miguel) en `PaqRap`, `ServidorWeb` y `Main`. Sin cambios de comportamiento: 124 pruebas.
-- **Etapa 40, versión final v03** (detalle en `docs/avance_sem07.md`; entregable `sol.final.v03/sol.final.v03.zip`, sin `CLAUDE.md` ni datos):
+- **Etapa 39, entregable final** (`sol.final.v02/sol_final_v02.zip`, sin este archivo de contexto; no está en git): comentarios depurados (sin números de etapa, SI-nn ni criterios del formulario; las líneas «Supuestos» del Javadoc se quitaron) e integrantes (Jose, John, Kevin y Miguel) en `PaqRap`, `ServidorWeb` y `Main`. Sin cambios de comportamiento: 124 pruebas.
+- **Etapa 40, versión final v03** (detalle en `docs/avance_sem07.md`; entregable `sol.final.v03/sol.final.v03.zip`, sin este archivo de contexto ni datos):
   - flota nueva 28/52/64 por defecto y hasta 99 por tipo; mantenimiento validado por formato (SI-38);
   - **sin datos precargados** (indicación del 25-nov): el ZIP y la VM no llevan `juego_de_datos/` ni `datos/`; se cargan en «Carga de archivos» (varios a la vez, el mes sale del nombre). Sin ventas, SIM_5D y COLAPSO piden cargarlas; el día a día arranca igual (SI-39);
   - **operador y espectadores** (SI-40): clave del servidor para el dispositivo que inicia; sin ella, 403 en las acciones; parámetros y archivos solo sin corridas en ejecución;
   - pedido imposible por bloqueo excluido con `no_evaluable` (SI-41; 2 casos en 28 meses de datos nuevos);
   - juego de datos nuevo: ventas 2026-01 a 2030-12 en `../juego de datos nuevo/` (fuera del repositorio); bloqueos, los anteriores (hasta 2028-12). SIM_5D sin colapso de sep-2026 a ago-2028 (hasta ~65 % de C_max = 5 536 productos/día); colapsa desde dic-2028 (76 %). Hasta el colapso: sugerido 01/06/2029 (~68 h). Hay 131 pruebas.
-- **Etapa 41, versión final v04** (rama `feature/etapa41-sol-final-v04`; revisión del profesor del 6 y 9-dic-2026, hoja de evaluación y guía del equipo; detalle en `docs/avance_sem07.md`; entregable `sol.final.v04/sol.final.v04.zip`, sin `CLAUDE.md` ni datos):
+- **Etapa 41, versión final v04** (rama `feature/etapa41-sol-final-v04`; revisión del profesor del 6 y 9-dic-2026, hoja de evaluación y guía del equipo; detalle en `docs/avance_sem07.md`; entregable `sol.final.v04/sol.final.v04.zip`, sin este archivo de contexto ni datos):
   - **uso de la flota** en el evaluador común: alimentación escalonada por unidad (SI-42, `turnos.alimentacion_escalonada`), costo de espera de S/ 3 por producto y hora, que va a S y nunca a H, más la pieza por uso de flota en `mejorPieza` (SI-43, `plan.costo_espera_hora`), y urgencia de 240 min (SI-44, `simulacion.urgente_min`);
   - SIM_5D desde el 15/08/2029: v04 sin colapso en 5 días (44 % de unidades activas por hora); sin estos cambios colapsa a las 77.8 h. Prueba de los dos grupos del profesor: sin colapso (antes, a las 4.7 h);
   - visualizador (SI-45): rutas solo de las unidades que salieron y hasta su próxima parada; tablero con dos secciones; filtros en la columna izquierda; resaltar sin zoom; envíos por vehículo; reporte parcial. Hay 136 pruebas.
@@ -127,10 +127,10 @@ Fuentes: enunciado, hoja de preguntas y respuestas (P&R) e indicaciones del prof
   - **http://1inf54-982-5e.inf.pucp.edu.pe/** (200.16.7.154). Usuario SSH `1inf54.982.5e`; la contraseña la tiene el equipo y **nunca se escribe en el repositorio**.
   - Ubuntu 24.04, 2 núcleos, 3.8 GB y OpenJDK 21. Solo están abiertos los puertos 22, 80 y 443, y Tomcat ocupa el 8080.
   - PaqRap corre como servicio `paqrap` en el **puerto 8090**, y nginx (puerto 80) le pasa las peticiones. La memoria del servidor se bajó a `-Xmx1500m`, editando `scripts/iniciar_servidor.sh` en la máquina.
-  - Se copió como carpeta (no con `git clone`), con el paquete `salidas/despliegue_vm/PaqRap_vm.tar.gz`, **sin `CLAUDE.md` ni menciones a Claude**. Versión desplegada (revisada desde fuera el 27-nov-2026): `eb271f9` (etapa 38), con los 36 meses de `juego_de_datos/` precargados; falta subir la v03 y borrar los datos (`docs/despliegue_aws.md`, §2). Antes: antes, `d9674a6` (etapa 35) y `7bdde4f` (etapa 34). El paquete del 4-nov se revisó descomprimido: sin menciones a Claude ni Anthropic, sin claves ni contraseñas; y la página servida se comparó desde fuera con la de `main` (idéntica).
+  - Se copió como carpeta (no con `git clone`), con el paquete `salidas/despliegue_vm/PaqRap_vm.tar.gz`, **sin este archivo de contexto ni menciones a herramientas de asistencia con IA**. Versión desplegada (revisada desde fuera el 27-nov-2026): `eb271f9` (etapa 38), con los 36 meses de `juego_de_datos/` precargados; falta subir la v03 y borrar los datos (`docs/despliegue_aws.md`, §2). Antes: antes, `d9674a6` (etapa 35) y `7bdde4f` (etapa 34). El paquete del 4-nov se revisó descomprimido: sin menciones a herramientas de asistencia con IA, sin claves ni contraseñas; y la página servida se comparó desde fuera con la de `main` (idéntica).
   - Para actualizar: regenerar el paquete desde el último commit, copiarlo con `scp`, descomprimirlo encima, volver a bajar la memoria con `sed`, compilar con `scripts/compilar.sh` y reiniciar con `sudo systemctl restart paqrap`.
   - La instancia de AWS (EC2) queda solo de respaldo.
-- **Entregable de la semana 10:** `sol.integrada.sem10/PaqRap_sol_integrada_sem10.zip` (commit `7bdde4f`, sin `CLAUDE.md` ni menciones a Claude). Se generó pero **no está en git**.
+- **Entregable de la semana 10:** `sol.integrada.sem10/PaqRap_sol_integrada_sem10.zip` (commit `7bdde4f`, sin este archivo de contexto ni menciones a herramientas de asistencia con IA). Se generó pero **no está en git**.
 - **Supuestos** SI-01 a SI-35 y cambios al IEN: `docs/propuesta_cambios_IEN.md`.
 - **Datos oficiales del profesor: `juego_de_datos/`** (ventas y bloqueos mensuales de 2026-01 a 2028-12, más el mantenimiento de 2026-09/10). **Los datos de `datos/` son SINTÉTICOS.** Toda salida hecha con ellos lleva la marca «SINTETICO» y **no sirve para el informe**. Cuando lleguen los oficiales, seguir `docs/protocolo_experimento.md`.
 
@@ -146,7 +146,7 @@ java -cp target/classes pe.edu.pucp.gamesoft.paqrap.Experimento --modo simulacio
 ```
 
 - **Solución integrada (etapa 32):** `scripts/iniciar_servidor.sh` en Linux o `scripts\iniciar_servidor.bat` en Windows. Compila si hace falta y abre `http://localhost:8080/`. Sin Maven: `scripts/compilar.sh`. El ZIP del entregable sale con `scripts/empaquetar_solucion.sh`, desde el último commit.
-- **Entregables y paquetes para terceros (ZIP del curso, copia a la máquina virtual):** siempre desde el último commit con `git archive`, **excluyendo `CLAUDE.md`, `.gitattributes` y los ZIP de entregas anteriores** (`sol.integrada.semNN`). Después hay que descomprimir y comprobar que ningún archivo mencione «claude» ni «anthropic» (pedido del equipo).
+- **Entregables y paquetes para terceros (ZIP del curso, copia a la máquina virtual):** siempre desde el último commit con `git archive`, **excluyendo `CONTEXTO.md`, `.gitattributes` y los ZIP de entregas anteriores** (`sol.integrada.semNN`). Después hay que descomprimir y comprobar que ningún archivo mencione herramientas de asistencia con IA (pedido del equipo).
 - **En la PC del equipo:** el `java` del PATH es Java 8. Fuera de Maven se usa `C:\Program Files\Java\jdk-22\bin\java`. No hay Python, y Maven funciona con `mvn -o`.
 - Los parámetros están comentados en `config/parametros.properties`.
 - **Carpetas de la raíz:**
