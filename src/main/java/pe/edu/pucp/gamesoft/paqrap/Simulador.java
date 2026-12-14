@@ -115,6 +115,18 @@ class Simulador {
          *  se lanza tarde (después de una excepción) usa como mucho fraccionTaBloque del tiempo real que le queda. */
         double factorReloj = 0;
         double fraccionTaBloque = Parametros.decimal("bloque.fraccion_ta", 0.5);
+        /**
+         * Replanificación continua (solo con reloj escalado, es decir, en el visualizador): una excepción
+         * (pedido urgente, avería, bloqueo en el camino) NO detiene el reloj. En el instante se repara el plan
+         * vigente (inserción de lo nuevo y trasvases, en milisegundos) y Búsqueda Tabú optimiza en otro hilo
+         * sobre una copia proyectada unos minutos simulados adelante; ese plan se aplica al llegar ese instante.
+         * Con "no" (o sin reloj escalado, como en el experimento) se replanifica en el instante con el reloj en pausa.
+         */
+        boolean replanContinua = !"no".equalsIgnoreCase(Parametros.texto("simulacion.replan_continua", "si"));
+        /** Minutos simulados entre la excepción y el plan optimizado (replanificación continua). Si el
+         *  planificador necesita más tiempo real que el que dura ese tramo a su ritmo, el reloj va más lento
+         *  en el tramo (nunca se detiene). */
+        double margenContinuoMin = Parametros.decimal("simulacion.replan_continua_min", 2);
         /** Reparto por productos: una entrega puede repartirse entre varias unidades. */
         boolean reparto = !"no".equalsIgnoreCase(Parametros.texto("reparto.productos", "si"));
         String estrategiaParciales = Parametros.texto("parciales.estrategia", "ninguna");
@@ -374,6 +386,11 @@ class Simulador {
     private Future<Adelanto> pendiente;
     /** Último instante en que una excepción replanificó: los pedidos hasta ahí ya están en el plan. */
     private double ultimaExcepcion = Double.NEGATIVE_INFINITY;
+    /** Replanificación continua: hubo una excepción mientras se calculaba el plan que está por regir;
+     *  al aplicarlo se lanza otra optimización. */
+    private boolean reoptimizar;
+    /** En este instante llegó al menos un pedido urgente (para retener las unidades estacionadas). */
+    private boolean llegoUrgente;
     private ExecutorService ejecutor;
     /** Es true mientras la simulación está detenida esperando al planificador (replanificación en el instante). */
     private volatile boolean pausado;
@@ -719,6 +736,7 @@ class Simulador {
 
             // 4. Transiciones que disparan replanificación inmediata
             boolean replanEvento = false;
+            llegoUrgente = false;
             for (Unidad un : unidades) {
                 if (un.encuentroMin <= t) {   // bloqueo encontrado en el camino
                     un.eventos.clear();
@@ -741,6 +759,7 @@ class Simulador {
             while (siguienteUrgente < llegadasUrgentes.size() && llegadasUrgentes.get(siguienteUrgente) <= t) {
                 siguienteUrgente++;   // llegó un pedido urgente: se replanifica ya (evento)
                 replanEvento = true;
+                llegoUrgente = true;
             }
             Pedido nuevo;
             while ((nuevo = pedidosExternos.poll()) != null) {   // registrados desde el visualizador
@@ -752,7 +771,9 @@ class Simulador {
                 registrar(new Evt(Evt.T.REPLANIFICACION, t, nuevo.x, nuevo.y, List.of(nuevo.id), null, t, nuevo.cantidad), "",
                         "pedido " + nuevo.idOriginal + " registrado: " + nuevo.cantidad + " paq. a (" + nuevo.x + ","
                                 + nuevo.y + "), plazo " + nuevo.plazoMaximoHoras + " h");
-                replanEvento |= cfg.bloqueMin <= 0 || esUrgente(nuevo, t);
+                boolean urgente = esUrgente(nuevo, t);
+                llegoUrgente |= urgente;
+                replanEvento |= cfg.bloqueMin <= 0 || urgente;
             }
             while ((nuevo = pedidosProgramados.poll()) != null) programar(nuevo, t);   // carga masiva
             replanEvento |= aplicarTransiciones(t);
@@ -857,6 +878,31 @@ class Simulador {
      */
     private void planificarPorBloques(double t, boolean excepcion) {
         boolean inicio = t >= proximoBloque;
+        if (excepcion && continua() && (res.replanificaciones > 0 || t > cfg.inicioMin)) {   // el primer plan de la corrida, antes de que corra el reloj, sí se espera
+            // Sin pausa: las unidades siguen el plan vigente y Búsqueda Tabú optimiza en otro hilo sobre la copia
+            // proyectada a t + margen, que pasa a ser el inicio del próximo bloque (los siguientes, cada bloqueMin).
+            if (!inicio) res.replanPorEvento++;
+            ultimaExcepcion = t;
+            double margen = margenContinuoMin();
+            if (!inicio && pendiente != null && adelantoLanzado && proximoBloque <= t + margen) {
+                // Ya hay un plan que rige dentro del margen: no se lo descarta (si no, una seguidilla de excepciones
+                // lo postergaría sin fin). Al aplicarlo se inserta lo nuevo y se vuelve a optimizar.
+                reoptimizar = true;
+                registrar(new Evt(Evt.T.REPLANIFICACION, t, 0, 0, List.of(), null, t, 0), "",
+                        "excepción atendida con el plan que rige a las " + formatear(proximoBloque) + " y una nueva optimización");
+                return;
+            }
+            descartarAdelanto();
+            if (llegoUrgente) retenerEstacionadas(t);
+            if (inicio) res.bloques++;
+            proximoBloque = t + margen;
+            adelantoLanzado = false;
+            reoptimizar = false;
+            registrar(new Evt(Evt.T.REPLANIFICACION, t, 0, 0, List.of(), null, t, 0), "",
+                    "excepción: se optimiza sin detener el reloj; el plan rige desde " + formatear(proximoBloque));
+            lanzarOptimizacionContinua(t);
+            return;
+        }
         if (excepcion) {
             descartarAdelanto();   // ya no sirve: el estado cambió (no se lo espera)
             adelantoLanzado = false;
@@ -870,8 +916,87 @@ class Simulador {
             res.bloques++;
             while (proximoBloque <= t) proximoBloque += cfg.bloqueMin;
             adelantoLanzado = false;
+            if (reoptimizar && continua()) {   // hubo excepciones mientras se calculaba el plan recién aplicado
+                reoptimizar = false;
+                proximoBloque = t + margenContinuoMin();
+                lanzarOptimizacionContinua(t);
+            }
         }
-        if (!adelantoLanzado && t >= proximoBloque - cfg.adelantoMin) lanzarAdelanto(t);
+        if (!adelantoLanzado && t >= proximoBloque - cfg.adelantoMin) lanzarAdelanto(t, -1);
+    }
+
+    /**
+     * Replanificación continua ante un pedido urgente: mientras se recalcula, las unidades VACÍAS que esperan en
+     * un almacén para cargar o salir no empiezan (se quedan donde están, con su ruta vigente), para que el plan
+     * nuevo pueda usarlas para lo urgente. Las que van en ruta o ya llevan carga siguen; el mapa no se detiene.
+     */
+    private void retenerEstacionadas(double t) {
+        int n = 0;
+        for (Unidad un : unidades) {
+            if (un.estado != EstadoUnidad.OPERATIVA || !un.aBordo.isEmpty() || un.ocupadoHasta > t + 1e-9) continue;
+            Evt e = un.eventos.peek();
+            if (e == null || almacenEn(un.x, un.y) == null) continue;
+            if (e.tipo == Evt.T.RECARGA || (e.tipo == Evt.T.SALIDA && e.min > t + 1e-9)) {
+                un.eventos.clear();
+                un.ocupadoHasta = t;
+                n++;
+            }
+        }
+        if (n > 0) registrar(new Evt(Evt.T.REPLANIFICACION, t, 0, 0, List.of(), null, t, 0), "",
+                n + " unidades vacías esperan en su almacén al plan nuevo");
+    }
+
+    /** Replanificación continua: solo con reloj escalado (visualizador) y con bloques. */
+    private boolean continua() {
+        return cfg.replanContinua && cfg.factorReloj > 0 && cfg.bloqueMin > 0;
+    }
+
+    /**
+     * Minutos simulados entre una excepción y el plan optimizado: los que tarda Ta en tiempo real con el
+     * ritmo de la corrida, con el doble de holgura (fraccionTaBloque), al menos 1 min y a lo sumo un bloque.
+     * SIM_5D en 60 min (×120) con Ta = 2 s: 8 min simulados (4 s reales).
+     */
+    /** Minutos simulados entre la excepción y el plan optimizado: los que necesita el planificador a este ritmo
+     *  (6 s reales en el día a día a ×1), como mínimo 0.1 y a lo sumo simulacion.replan_continua_min; si el
+     *  planificador necesita más (×120, ×600), el reloj va más lento en ese tramo. */
+    private double margenContinuoMin() {
+        return margenContinuoMin(msParaOptimizar(), cfg.factorReloj, cfg.margenContinuoMin, cfg.bloqueMin);
+    }
+
+    static double margenContinuoMin(long msOptimizar, double factorReloj, double maximoMin, double bloqueMin) {
+        double necesario = msOptimizar * factorReloj / 60_000.0;
+        return Math.min(bloqueMin, Math.min(maximoMin, Math.max(0.1, necesario)));
+    }
+
+    /** Lanza la optimización de la replanificación continua (plan que rige en proximoBloque) y, si a su ritmo
+     *  el tramo hasta ese instante dura menos que lo que necesita el planificador, ralentiza el reloj en él. */
+    private void lanzarOptimizacionContinua(double t) {
+        lanzarAdelanto(t, cfg.taMs);
+        cfg.reloj.ralentizar(t, proximoBloque, msParaOptimizar());
+    }
+
+    /** Tiempo real que se reserva para optimizar: Ta con un 25 % de holgura más 0.4 s (copia y proyección). */
+    private long msParaOptimizar() {
+        return (long) (cfg.taMs * 1.25) + 400;
+    }
+
+    /**
+     * Repara el plan vigente en el instante, sin correr el algoritmo: la misma inserción que completa un bloque
+     * (pedidos nuevos, trasvases de las averiadas, rutas sin lo ya hecho). Devuelve false si todavía no hay
+     * plan vigente que reparar (primer plan), y entonces hay que planificar en el instante.
+     */
+    private boolean repararAlInstante(double t, String nota) {
+        aplicarVelocidadesPendientes(t);
+        long t0 = System.nanoTime();
+        Preparacion pr = preparar(t, t);
+        if (pr == null) return res.replanificaciones > 0;   // nada que cambiar (si ya hubo un primer plan)
+        try {
+            if (pr.cx.planBase == null) return false;
+            aplicarPlan(t, pr, Planificador.Plan.de(pr.cx.planBase, 0, 0), pr.cx, (System.nanoTime() - t0) / 1e6, nota);
+            return true;
+        } finally {
+            Contexto.restablecer();
+        }
     }
 
     /**
@@ -879,7 +1004,7 @@ class Simulador {
      * planifica con lo que llegó hasta ahora (en otro hilo si adelantoEnParalelo). Los
      * cambios de velocidad pendientes rigen desde este bloque (P16).
      */
-    private void lanzarAdelanto(double t) {
+    private void lanzarAdelanto(double t, long presupuestoMs) {
         adelantoLanzado = true;
         leerPedidos(proximoBloque);   // la copia necesita saber si antes del bloque llega un pedido urgente
         aplicarVelocidadesPendientes(t);
@@ -893,10 +1018,11 @@ class Simulador {
                 h.setDaemon(true);
                 return h;
             });
-            long presupuesto = presupuestoAdelanto(inicioBloque - t);
+            long presupuesto = presupuestoMs > 0 ? presupuestoMs : presupuestoAdelanto(inicioBloque - t);
             pendiente = ejecutor.submit(() -> copia.planificarProyectado(inicioBloque, t, presupuesto));
         } else {
-            pendiente = CompletableFuture.completedFuture(copia.planificarProyectado(inicioBloque, t, presupuestoAdelanto(inicioBloque - t)));
+            long presupuesto = presupuestoMs > 0 ? presupuestoMs : presupuestoAdelanto(inicioBloque - t);
+            pendiente = CompletableFuture.completedFuture(copia.planificarProyectado(inicioBloque, t, presupuesto));
         }
     }
 
@@ -956,7 +1082,9 @@ class Simulador {
         }
         if (iAveria < averiasArchivo.size() && averiasArchivo.get(iAveria).tiempoMin <= tk) return false;
         while (siguienteUrgente < llegadasUrgentes.size() && llegadasUrgentes.get(siguienteUrgente) <= tActual) siguienteUrgente++;
-        if (siguienteUrgente < llegadasUrgentes.size() && llegadasUrgentes.get(siguienteUrgente) <= tk) return false;
+        // Sin replanificación continua, un urgente antes de tk replanificará en el instante y el plan no serviría.
+        // Con ella, lo que llega se inserta al aplicar el plan: la copia sigue.
+        if (!continua() && siguienteUrgente < llegadasUrgentes.size() && llegadasUrgentes.get(siguienteUrgente) <= tk) return false;
         double t = tActual;
         while (t < tk) {
             double T = tk;
@@ -1001,6 +1129,7 @@ class Simulador {
                 return;
             }
         }
+        if (continua() && repararAlInstante(t, ", reparación al instante (sin plan adelantado válido)")) return;
         replanificar(t, t);   // sin plan adelantado: se planifica en el instante con todo lo llegado
     }
 
@@ -1915,11 +2044,11 @@ class Simulador {
              .valor("inicio_min", cfg.inicioMin).valor("horizonte_min", cfg.horizonte()).valor("pausado", pausado)
              // Minuto que marca el reloj de la corrida AHORA. simulado_min es el último instante procesado
              // (va atrás hasta el siguiente evento); el visualizador usa ahora_min para mover las unidades sin saltos.
-             .valor("ahora_min", minutoDelReloj()).cerrarObjeto();
+             .valor("ahora_min", minutoDelReloj()).valor("ritmo", cfg.reloj.ritmo()).cerrarObjeto();
             // Versión del plan vigente y bloque en curso; si cambia la versión, el visualizador pide /bloques
             j.abrirObjeto("plan").valor("version", planVersion).valor("aplicado_min", planAplicadoMin);
             if (cfg.bloqueMin > 0) j.valor("bloque_inicio_min", proximoBloque - cfg.bloqueMin).valor("bloque_fin_min", proximoBloque)
-                    .valor("siguiente_listo", adelantoListo() != null);
+                    .valor("siguiente_listo", adelantoListo() != null).valor("siguiente_min", adelantoListo() != null ? proximoBloque : Double.NaN);
             j.cerrarObjeto();
             // Semáforo: % de entregas cuyo resultado ya se conoce que llegaron en plazo
             int enPlazo = 0, conocidas = 0;

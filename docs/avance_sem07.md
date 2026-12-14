@@ -776,3 +776,51 @@ En ambas las 144 unidades entregan algo en los 5 días; la diferencia está en c
 **Verificado en Edge** (servidor local, SIM_5D desde el 01/06/2027): tablero con los dos grupos y los indicadores, filtro rápido en la columna izquierda (termina 10 px antes del borde del mapa), solo los tramos de las unidades que ya salieron, número de unidades juntas, unidad elegida resaltada sin cambiar el zoom con sus envíos a bordo y sus horas de alimentación, y reporte parcial a las 10 h con las unidades usadas por tipo (2/28 autos, 22/52 motos, 56/64 bicicletas). Sin errores en la consola.
 
 **Entregable:** `sol.final.v04/sol.final.v04.zip`, sin archivos internos del equipo, entregas anteriores ni datos (`juego_de_datos/`, `datos/`), como la v03.
+
+## Etapa 42: paquetes en ruta de cada vehículo en la ficha
+
+Observación del equipo al revisar la v04: al elegir un vehículo no se veían los paquetes que lleva. La ficha solo mostraba el código de cada envío a bordo, y el detalle de la fila del panel era pequeño y quedaba dentro del grupo plegado de motos o bicicletas.
+
+| Antes | Ahora |
+|---|---|
+| «Productos a bordo»: solo los códigos de los envíos | «En ruta a bordo: N envíos · M paquetes»: por envío, la cantidad, los paquetes (·p1 a ·pN), el destino, la entrega estimada y la hora límite, en el orden de entrega; un clic muestra su ruta |
+| Los envíos planificados no aparecían en la ficha | «Por cargar (planificados)»: los envíos del plan que la unidad todavía no carga |
+| Detalle de la fila en letra pequeña y tenue | Letra más grande y con contraste |
+
+Criterios E04 (envíos que traslada) y E05 (productos que traslada).
+
+### Fila desplegada de Flota y pestañas de Almacenes
+
+- **Flota:** al desplegar la fila de un vehículo (flecha), sin elegirlo, también se ven sus envíos y paquetes: «En ruta a bordo» y «Por cargar (planificados)». Por envío: pedido, cantidad, paquetes (·p1 a ·pN), destino, entrega estimada y hora límite, en el orden de entrega.
+- **Almacenes:** las pestañas decían, por ejemplo, «Salen 4 h 2 · 21». Eso significaba 2 envíos con 21 paquetes que salen de ese almacén en las próximas 4 h. Ahora dicen «En camino / Salen (próx. 4 h) / Entregados (últ. 4 h)» y debajo «N envíos · M paq.». Se agregó una leyenda con el significado de cada una.
+
+### Replanificación continua, sin pausar el reloj (SI-46)
+
+Observación del equipo: el aviso «Replanificando · reloj en pausa» aparecía cada pocos minutos y la simulación se congelaba unos 2 s. En la v04 había más pausas que en la v03 (493 frente a 238 replanificaciones en 5 días), porque la urgencia pasó a 240 min.
+
+Ahora una excepción (pedido urgente, avería o bloqueo en el camino) no detiene el reloj:
+- las unidades siguen con su plan;
+- Tabú optimiza en otro hilo sobre la copia proyectada a la excepción más un margen;
+- el plan rige desde ese instante.
+
+El margen es el tiempo real que necesita el planificador, convertido a minutos simulados, con un máximo de 2: 6 s reales en el día a día (×1) y 2 min simulados en SIM_5D (×120). Si a ese ritmo el tramo dura menos que lo que necesita el planificador, el reloj va más lento en el tramo, sin detenerse. El visualizador sigue ese ritmo y precarga la trayectoria del plan nuevo; si su reloj quedó adelante, avanza más despacio en vez de quedarse quieto. Con `simulacion.replan_continua=no` se vuelve al modo anterior.
+
+SIM_5D desde el 15/08/2029, 5 días con Ta = 2 s, ejecutado con `BancoFlota` (sin reloj; el ritmo ×120 solo fija el margen):
+
+| | Instante con pausa (v04) | Continua (etapa 42) |
+|---|---|---|
+| Colapso | no (5 días) | no (5 días) |
+| En plazo | 100 % | 100 % |
+| Productos entregados | 25 998 | 25 819 |
+| Costo (S/) | 625 432 | 619 793 |
+| Unidades activas por hora (media) | 44 % | 45 % |
+| Planes con el reloj detenido | 265 excepciones | 0 (solo el primero, antes de empezar) |
+
+En la prueba de los dos grupos del profesor (1 200 productos a 8 h y 1 200 a 4 h), al ritmo del visualizador, colapsan a las 4.7 h los dos modos. Es un caso límite: con 0 minutos de retraso tampoco cumple siempre. La replanificación continua no lo empeora.
+
+Verificación en vivo (servidor con los parámetros de la v04, 110 s en cada escenario, con averías y pedidos urgentes inyectados):
+- SIM_5D: 0 instantes con pausa, el reloj nunca retrocede y el ritmo baja a ×41 mientras se optimiza.
+- Día a día: 0 pausas; el pedido urgente y la avería se replanifican en unos 6 s.
+- Edge: no aparece el aviso de pausa y el reloj mostrado nunca queda quieto más de 0.2 s.
+
+Hay 140 pruebas (4 nuevas, en `TrayectoriasTest`), todas pasan.

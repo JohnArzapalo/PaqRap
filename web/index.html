@@ -260,7 +260,10 @@ button{cursor:pointer;}
 .stops{list-style:none;display:flex;flex-direction:column;gap:3px;}
 .stops li{display:grid;grid-template-columns:18px 1fr auto;gap:6px;align-items:start;font-size:11.5px;padding:5px 7px;background:var(--panel-alt);border-radius:7px;}
 .stops .k{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;font-size:9.5px;font-weight:700;color:#fff;background:var(--brand-2);}
-.stops .k.R{background:var(--brand-deep);} .stops .t{color:var(--text-dim);font-size:11px;}
+.stops .k.R{background:var(--brand-deep);}
+/* Carga de la unidad: el número es la cantidad de paquetes del envío (a bordo en verde, por cargar en gris) */
+.stops.carga li{cursor:pointer;grid-template-columns:22px 1fr auto;} .stops.carga li:hover{outline:1px solid var(--brand);}
+.stops .k.B{width:22px;background:var(--sem-ok,#22C55E);color:#06111F;} .stops .k.P{width:22px;background:var(--panel-raised);color:var(--text);} .stops .t{color:var(--text-dim);font-size:11px;}
 .tags{display:flex;flex-wrap:wrap;gap:4px;} .tags span{font-family:var(--font-mono);font-size:10.5px;background:var(--panel-alt);border:1px solid var(--border-soft);border-radius:4px;padding:1px 5px;}
 
 /* ===== BARRA LATERAL: secciones desplegables ===== */
@@ -378,12 +381,15 @@ textarea{font-family:var(--font-mono);font-size:11.5px;resize:vertical;}
 .urow .ud{grid-column:1/-1;font-size:10.5px;color:var(--text-faint);white-space:normal;line-height:1.35;}
 .urow .ud b{color:var(--text-dim);font-weight:600;}
 .urow .ud{padding:2px 0 4px 23px;}
-.urow .u-env{display:block;margin-bottom:3px;padding:3px 6px;border-left:2px solid var(--ruta-sel);background:rgba(253,224,71,.05);border-radius:3px;}
+.urow .u-env{display:block;margin-bottom:3px;padding:4px 7px;border-left:2px solid var(--ruta-sel);background:rgba(253,224,71,.07);border-radius:3px;font-size:11.5px;color:var(--text-dim);line-height:1.45;}
+.urow .u-env b{color:var(--text);display:block;margin-top:2px;}
+.urow .u-envi{display:block;padding-left:4px;}
 /* almacenes y envíos */
 .wh-card.sel{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand);}
 .wh-card{cursor:pointer;}
 .wh-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
-.wh-tab{border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:3px 8px;font-size:11px;color:var(--text-dim);}
+.wh-tab{border:1px solid var(--border);background:var(--panel);border-radius:8px;padding:3px 8px;font-size:11px;color:var(--text-dim);display:flex;flex-direction:column;align-items:flex-start;line-height:1.25;}
+.wh-tab small{font-size:10.5px;color:var(--text);font-variant-numeric:tabular-nums;}
 .wh-tab[aria-pressed="true"]{border-color:var(--brand);color:var(--brand);}
 .mini{width:100%;border-collapse:collapse;font-size:11px;margin-top:6px;}
 .mini th{text-align:left;color:var(--text-faint);font-weight:600;padding:3px 4px;border-bottom:1px solid var(--border-soft);}
@@ -719,6 +725,9 @@ body:not(.observer) .observer-only{display:none !important;}
               <label class="fl">Ventana X (horas)<select id="whX"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>12</option><option>24</option></select></label>
             </div>
           </div>
+          <p class="help" id="whLeyenda">En cada almacén, contando solo los envíos que salen de él (envío = pedido o parte de un pedido; paq. = paquetes):
+            <b>En camino</b>, ya salieron y van en un vehículo; <b>Salen (próx. X h)</b>, saldrán en las próximas X horas según el plan;
+            <b>Entregados (últ. X h)</b>, llegaron al cliente en las últimas X horas. Clic en una pestaña para ver la lista.</p>
           <div id="whs" style="display:grid;gap:8px;"></div>
         </div>
       </section>
@@ -1253,12 +1262,18 @@ async function cargarTrayectorias(e){
    más rápido que el ritmo: si quedó atrás (p. ej., mientras se esperaba la trayectoria de un plan nuevo), alcanza
    al reloj de a poco. Con el planificador replanificando en el instante, el reloj está en pausa. */
 function relojCliente(s, congelar){
-  const K = +(S.corrida[S.tab] || {}).factor || S.K[S.tab] || 1;
+  // ritmo del servidor en este momento: menor mientras el planificador optimiza (el reloj va más lento, no se detiene)
+  const K = +s.reloj.ritmo || +(S.corrida[S.tab] || {}).factor || S.K[S.tab] || 1;
   const base = s.reloj.ahora_min ?? s.reloj.simulado_min;
   const real = s.reloj.pausado || s.estado_corrida !== 'EN_EJECUCION' ? base : base + Math.min(2.5, (performance.now() - S.recv[S.tab]) / 1000) * K / 60;
   const ms = performance.now(), ant = S.tDisp;
   if (!ant || ant.tab !== S.tab || Math.abs(real - ant.t) > 10){ S.tDisp = { tab: S.tab, t: real, ms }; return real; }   // otra corrida o pestaña dormida
-  const t = congelar ? ant.t : Math.max(ant.t, Math.min(real, ant.t + (ms - ant.ms) / 60000 * K * 1.5));
+  const dt = (ms - ant.ms) / 60000;
+  // Si el mostrado quedó adelante del reloj (el servidor fue más lento mientras optimizaba), no se detiene:
+  // sigue a un tercio del ritmo, sin pasar 1 min simulado adelante, hasta que el reloj lo alcanza.
+  const adelante = !s.reloj.pausado && s.estado_corrida === 'EN_EJECUCION' && real < ant.t;
+  const t = congelar ? ant.t : adelante ? Math.max(ant.t, Math.min(ant.t + dt * K / 3, real + 1))
+                                        : Math.max(ant.t, Math.min(real, ant.t + dt * K * 1.5));
   S.tDisp = { tab: S.tab, t, ms }; return t;
 }
 /* Posición en el minuto tau según una trayectoria {x, y, pasos}: quieta en un nodo hasta su salida
@@ -1448,23 +1463,54 @@ function filaUnidad(u, s, t){
   // Una línea: dibujo con el color de su estado, código, estado y próxima parada con los minutos y los km que le
   // faltan para llegar (a la vista, sin desplegar), carga y % sobre el semáforo
   const resumen = e.t + (d ? ` · → ${esc(d.lugar)} · ${fmtMin(Math.max(0, d.llegada_min - t))} · ${d.km} km` : '');
-  // Unidad elegida: los envíos y productos que lleva a bordo y los que tiene planificados (en orden de entrega)
-  if (S.sel === u.codigo) det.unshift(enviosDeUnidad(u, s, t));
+  // Detalle desplegado (o unidad elegida): los envíos y paquetes que lleva a bordo y los planificados, en orden de entrega
+  if (abierta || S.sel === u.codigo) det.unshift(enviosDeUnidad(u, s, t));
   return `<div class="urow${S.sel === u.codigo ? ' sel' : ''}" data-u="${u.codigo}" role="button" tabindex="0"><span class="ug" style="--c:${estiloUnidad(claseUnidad(u)).c}">${svgVeh(u.tipo)}</span>`
     + `<span class="uc">${u.codigo}</span><span class="ue" title="${resumen}">${resumen}</span><span class="mono uq">${u.carga}/${u.capacidad}${pctSem(ocu, semLlenado(ocu)).replace('class="pct"', 'class="pct chico"')}</span>`
     + `<button class="umas" data-mas aria-expanded="${abierta}" title="${abierta ? 'Ocultar' : 'Ver'} el detalle"><i class="chev"></i></button>${abierta || S.sel === u.codigo ? `<span class="ud">${det.join('<br>')}</span>` : ''}</div>`;
 }
-/* Envíos y productos de una unidad: los que lleva a bordo ahora y los que recogerá para entregar después. */
+/* Ficha de la unidad: envíos y paquetes que lleva a bordo (en ruta) y los planificados que todavía no carga.
+   Cada envío muestra sus paquetes (identificadores), el destino, la entrega estimada y la hora límite; un clic
+   muestra su ruta en el mapa. */
+function cargaDeUnidad(u, s){
+  const parte = id => s.pedidos.find(q => q.id === id);
+  const entrega = id => u.paradas.find(x => x.tipo === 'ENTREGA' && x.id === id);
+  const item = (id, abordo) => { const p = parte(id), pa = entrega(id);
+    const eta = pa && pa.llegada_min !== null && pa.llegada_min !== undefined ? hora(s, pa.llegada_min) : '—';
+    return `<li class="lnk" data-env="${esc(id)}" title="Ver la ruta del envío en el mapa"><span class="k ${abordo ? 'B' : 'P'}">${p ? p.cantidad : '?'}</span>
+      <span><b class="mono">${esc(p ? p.pedido : id)}</b>${p && p.id !== p.pedido ? ' <span class="t">(parte ' + esc(p.id) + ')</span>' : ''}
+      <br><span class="t">Paquetes <span class="mono">${p ? (p.cantidad === 1 ? '·p1' : '·p1 a ·p' + p.cantidad) : esc(id)}</span>${p ? ` · destino (${p.x}, ${p.y})` : ''}</span></span>
+      <span class="t" style="text-align:right">entrega ≈ ${eta}${p ? '<br>límite ' + hora(s, p.limite_min) : ''}</span></li>`; };
+  const paq = ids => ids.reduce((a, id) => a + ((parte(id) || {}).cantidad || 0), 0);
+  // en el orden en que se entregan (el de las paradas del plan)
+  const orden = id => { const i = u.paradas.findIndex(x => x.tipo === 'ENTREGA' && x.id === id); return i < 0 ? 1e9 : i; };
+  const bordo = [...u.a_bordo].sort((a, b) => orden(a) - orden(b));
+  const luego = u.paradas.filter(x => x.tipo === 'ENTREGA' && !u.a_bordo.includes(x.id)).map(x => x.id);
+  return `<div><div class="sec-t">En ruta a bordo: ${u.a_bordo.length} envío${u.a_bordo.length === 1 ? '' : 's'} · ${paq(u.a_bordo)} paquetes</div>
+      ${bordo.length ? `<ul class="stops carga">${bordo.map(id => item(id, true)).join('')}</ul>` : '<p class="help">No lleva paquetes en este momento.</p>'}</div>`
+    + (luego.length ? `<div><div class="sec-t">Por cargar (planificados): ${luego.length} envío${luego.length === 1 ? '' : 's'} · ${paq(luego)} paquetes</div>
+      <ul class="stops carga">${luego.map(id => item(id, false)).join('')}</ul></div>` : '');
+}
+/* Envíos y paquetes de una unidad (detalle desplegado de su fila en Flota): los que lleva a bordo ahora y los
+   planificados que todavía no carga, en el orden en que se entregan. Cada envío: pedido (y parte), cantidad,
+   paquetes, destino, entrega estimada y hora límite. */
 function enviosDeUnidad(u, s, t){
   const parte = id => s.pedidos.find(q => q.id === id);
-  const fila = (id, extra) => { const p = parte(id); return `<span class="mono">${esc(p ? p.pedido : id)}</span>${p && p.id !== p.pedido ? ' (parte)' : ''} · ${p ? p.cantidad : '?'} prod.${p ? ' · <span class="mono">' + esc(productos(p.id, p.cantidad)) + '</span>' : ''}${extra || ''}`; };
-  const bordo = u.a_bordo.map(id => { const pa = u.paradas.find(x => x.tipo === 'ENTREGA' && x.id === id);
-    return fila(id, pa && pa.llegada_min !== null && pa.llegada_min !== undefined ? ` · entrega ≈ ${hora(s, pa.llegada_min)}` : ''); });
-  const luego = u.paradas.filter(x => x.tipo === 'ENTREGA' && !u.a_bordo.includes(x.id))
-    .map(x => fila(x.id, x.llegada_min !== null && x.llegada_min !== undefined ? ` · entrega ≈ ${hora(s, x.llegada_min)}` : ''));
-  const prods = u.a_bordo.reduce((a, id) => a + ((parte(id) || {}).cantidad || 0), 0);
-  return `<span class="u-env"><b>A bordo: ${u.a_bordo.length} envío${u.a_bordo.length === 1 ? '' : 's'} · ${prods} productos</b>${bordo.length ? '<br>' + bordo.join('<br>') : ''}`
-    + (luego.length ? `<br><b>Planificados después (${luego.length})</b><br>${luego.slice(0, 12).join('<br>')}${luego.length > 12 ? '<br>y ' + (luego.length - 12) + ' más' : ''}` : '') + '</span>';
+  const entrega = id => u.paradas.find(x => x.tipo === 'ENTREGA' && x.id === id);
+  const fila = id => { const p = parte(id), pa = entrega(id);
+    const eta = pa && pa.llegada_min !== null && pa.llegada_min !== undefined ? hora(s, pa.llegada_min) : '—';
+    return `<span class="u-envi">• <span class="mono">${esc(p ? p.pedido : id)}</span>${p && p.id !== p.pedido ? ' (parte)' : ''} · <b>${p ? p.cantidad : '?'} paq.</b>`
+      + (p ? ` <span class="mono">${p.cantidad === 1 ? '·p1' : '·p1 a ·p' + p.cantidad}</span> · destino (${p.x}, ${p.y})` : '')
+      + ` · entrega ≈ ${eta}${p ? ' · límite ' + hora(s, p.limite_min) : ''}</span>`; };
+  const orden = id => { const i = u.paradas.findIndex(x => x.tipo === 'ENTREGA' && x.id === id); return i < 0 ? 1e9 : i; };
+  const bordo = [...u.a_bordo].sort((a, b) => orden(a) - orden(b));
+  const luego = u.paradas.filter(x => x.tipo === 'ENTREGA' && !u.a_bordo.includes(x.id)).map(x => x.id);
+  const paq = ids => ids.reduce((a, id) => a + ((parte(id) || {}).cantidad || 0), 0);
+  return `<span class="u-env"><b>En ruta a bordo: ${bordo.length} envío${bordo.length === 1 ? '' : 's'} · ${paq(bordo)} paquetes</b>`
+    + (bordo.length ? bordo.map(fila).join('') : '<span class="u-envi">no lleva paquetes en este momento</span>')
+    + (luego.length ? `<b>Por cargar (planificados): ${luego.length} envío${luego.length === 1 ? '' : 's'} · ${paq(luego)} paquetes</b>`
+      + luego.slice(0, 12).map(fila).join('') + (luego.length > 12 ? `<span class="u-envi">y ${luego.length - 12} más (ver la ficha)</span>` : '') : '')
+    + '</span>';
 }
 const abiertos = new Set(['AUTO']);
 function pintarFlota(s){
@@ -1593,6 +1639,7 @@ function pintarAlmacenes(s){
   const vis = al.filter(pasaFiltroAlmacen);
   $('#whs').innerHTML = vis.length ? vis.map(a => { const nm = (ALMACENES.find(v => v.codigo === a.codigo) || {}).nombre || a.codigo;
     const det = s ? enviosDeAlmacen(s, a.codigo) : { camino: [], salir: [], entregados: [] }; const pq = l => l.reduce((x, p) => x + p.cantidad, 0);
+    const cuenta = l => `${l.length} envío${l.length === 1 ? '' : 's'} · ${pq(l)} paq.`;
     const tab = S.wh.abierto[a.codigo]; const aqui = (S.enAlm && S.enAlm[a.codigo]) || [];
     // Registros compactos: nombre, código y % en una línea; stock y unidades en otra.
     // Las coordenadas y la hora de reposición quedan al pasar el mouse.
@@ -1604,9 +1651,9 @@ function pintarAlmacenes(s){
     const X = S.wh.x;
     return `<div class="wh-card${S.wh.sel === a.codigo ? ' sel' : ''}" data-alm="${a.codigo}">${llenado}
       <div class="wh-tabs">
-        <button class="wh-tab" data-tab="camino" aria-pressed="${tab === 'camino'}" title="Envíos en camino que salieron de aquí">En camino ${det.camino.length} · ${pq(det.camino)} paq.</button>
-        <button class="wh-tab" data-tab="salir" aria-pressed="${tab === 'salir'}" title="Envíos que salen en las próximas ${X} h">Salen ${X} h ${det.salir.length} · ${pq(det.salir)}</button>
-        <button class="wh-tab" data-tab="entregados" aria-pressed="${tab === 'entregados'}" title="Envíos entregados en las últimas ${X} h">Entregados ${X} h ${det.entregados.length} · ${pq(det.entregados)}</button>
+        <button class="wh-tab" data-tab="camino" aria-pressed="${tab === 'camino'}" title="Envíos que salieron de este almacén y todavía no se entregan (van en un vehículo)">En camino<small>${cuenta(det.camino)}</small></button>
+        <button class="wh-tab" data-tab="salir" aria-pressed="${tab === 'salir'}" title="Envíos que saldrán de este almacén en las próximas ${X} h, según el plan vigente">Salen (próx. ${X} h)<small>${cuenta(det.salir)}</small></button>
+        <button class="wh-tab" data-tab="entregados" aria-pressed="${tab === 'entregados'}" title="Envíos que salieron de este almacén y se entregaron al cliente en las últimas ${X} h">Entregados (últ. ${X} h)<small>${cuenta(det.entregados)}</small></button>
       </div>
       ${tab === 'camino' ? tablaEnvios(s, det.camino, ['Salió', 'salida_min']) : tab === 'salir' ? tablaEnvios(s, det.salir, ['Sale', 'salida_min']) : tab === 'entregados' ? tablaEnvios(s, det.entregados, ['Entregado', 'entregado_min']) : ''}
     </div>`; }).join('') : '<p class="help">Ningún almacén cumple los filtros.</p>';
@@ -1700,7 +1747,7 @@ function pintarDetalle(s){
       <dt>Alimentación</dt><dd>${[0, 8, 16].map(k => (7 + (u.comida_desfase_h ?? 4) + k) % 24).sort((a, b) => a - b).map(h => pad(h) + ':00').join(', ')} (1 h por turno)</dd>
       <dt>Ocupado hasta</dt><dd>${u.ocupado_hasta_min > s.reloj.simulado_min ? fmtFecha(aFecha(s, u.ocupado_hasta_min)) : 'Libre'}</dd>
       <dt>Recorrido</dt><dd>${num(u.km)} km</dd></dl>
-    <div><div class="sec-t">Productos a bordo (clic: ruta del envío)</div><div class="tags" id="drABordo">${u.a_bordo.length ? u.a_bordo.map(a => `<span class="lnk" data-env="${esc(a)}">${esc(a)}</span>`).join('') : '<span class="help">Ninguno</span>'}</div></div>
+    ${cargaDeUnidad(u, s)}
     <div><div class="sec-t">Paradas del plan (${lista.length})</div><ul class="stops">${paradas || '<li style="display:block" class="t">Sin paradas asignadas</li>'}</ul></div>
     <p class="help">Hora estimada de llegada según el plan vigente: camino real (con desvíos por bloqueos), alimentación y 1 h por entrega.</p>`;
   $('#drAveria').style.display = u.estado === 'OPERATIVA' && s.estado_corrida === 'EN_EJECUCION' ? '' : 'none';
@@ -1906,7 +1953,10 @@ async function actualizar(e){
   if (prev && prev.reloj.inicio_corrida_ms === s.reloj.inicio_corrida_ms){ const dr = s.reloj.real_ms - prev.reloj.real_ms;
     if (dr > 0 && s.reloj.simulado_min > prev.reloj.simulado_min) S.K[e] = (s.reloj.simulado_min - prev.reloj.simulado_min) * 60000 / dr; }
   S.prev[e] = prev; S.snap[e] = s; S.iniciando[e] = false; S.corrida[e] = r.corrida; S.recv[e] = performance.now(); acumularSerie(e, s); acumularRastro(e, s, prev);
-  if (s.plan){ const T = S.tray[e]; if (!T || T.version !== s.plan.version || (s.plan.siguiente_listo && !T.sig)) cargarTrayectorias(e); }
+  // Se precarga la trayectoria del plan siguiente apenas está lista, también si reemplaza a otra ya cargada
+  // (una excepción adelanta el plan siguiente): así, al empezar a regir, las unidades siguen sin detenerse.
+  if (s.plan){ const T = S.tray[e]; if (!T || T.version !== s.plan.version
+      || (s.plan.siguiente_listo && (!T.sig || (s.plan.siguiente_min !== null && s.plan.siguiente_min !== undefined && Math.abs(T.sig.inicio - s.plan.siguiente_min) > 1e-3)))) cargarTrayectorias(e); }
   // Mientras el planificador replanifica en el instante, se consulta cada 250 ms para retomar apenas termine
   if (s.reloj.pausado || (s.plan && S.tray[e] && S.tray[e].version !== s.plan.version)) consultaRapida(e);
   try { const ev = await api('GET', `/api/corridas/${e}/eventos?desde=${S.desde[e] || 0}`); ev.eventos.forEach(x => agregarLog(e, x)); S.desde[e] = ev.total; } catch (err){ /* se reintenta */ }

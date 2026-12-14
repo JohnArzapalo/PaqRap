@@ -122,6 +122,7 @@ Fuentes: enunciado, hoja de preguntas y respuestas (P&R) e indicaciones del prof
   - SIM_5D desde el 15/08/2029: v04 sin colapso en 5 días (44 % de unidades activas por hora); sin estos cambios colapsa a las 77.8 h. Prueba de los dos grupos del profesor: sin colapso (antes, a las 4.7 h);
   - visualizador (SI-45): rutas solo de las unidades que salieron y hasta su próxima parada; tablero con dos secciones; filtros en la columna izquierda; resaltar sin zoom; envíos por vehículo; reporte parcial. Hay 136 pruebas.
   - Lo siguiente, según el equipo: el escenario de operación día a día.
+- **Etapa 42** (rama `feature/etapa42-paquetes-por-vehiculo`, commit del 13-dic-2026; incluida en `sol.final.v04`): envíos y paquetes de cada vehículo en la ficha y en la fila desplegada de Flota; pestañas de Almacenes legibles; **replanificación continua sin pausar el reloj** (SI-46): una excepción optimiza en otro hilo y el plan rige 2 min simulados después (6 s en el día a día); si hace falta, el reloj va más lento, sin detenerse. SIM_5D sin colapso ni pausas. Hay 140 pruebas.
 - **Despliegue vigente: máquina virtual del curso** (instalada el 21-oct-2026 y actualizada el 4-nov-2026 con la etapa 37; pasos en `docs/despliegue_aws.md`, §2):
   - **http://1inf54-982-5e.inf.pucp.edu.pe/** (200.16.7.154). Usuario SSH `1inf54.982.5e`; la contraseña la tiene el equipo y **nunca se escribe en el repositorio**.
   - Ubuntu 24.04, 2 núcleos, 3.8 GB y OpenJDK 21. Solo están abiertos los puertos 22, 80 y 443, y Tomcat ocupa el 8080.

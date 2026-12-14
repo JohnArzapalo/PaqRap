@@ -146,6 +146,16 @@ class TrayectoriasTest {
             pausas.add(ms);
             base.pausa(ms);
         }
+
+        @Override
+        public void ralentizar(double desde, double hasta, long msReales) {
+            base.ralentizar(desde, hasta, msReales);
+        }
+
+        @Override
+        public double ritmo() {
+            return base.ritmo();
+        }
     }
 
     /** Con el visualizador, una avería que llega mientras se calcula el plan del bloque siguiente
@@ -191,10 +201,86 @@ class TrayectoriasTest {
         c.taMs = 300;
         c.averias = List.of(new Averia(108, "TA01", 1));   // 12 min simulados (1.2 s reales) antes del bloque de las 2 h;
                                                             // con los 7.5 s del bloque, el plan relanzado llegaría tarde
+        c.replanContinua = false;   // modo anterior: la avería replanifica en el instante (con pausa)
         Simulador.Resultado r = Simulador.simular(pedidos(), flota(), Planificador.tabu(8), c);
         assertEquals(0, r.bloquesTardios, "el plan relanzado llegó a tiempo");
         assertTrue(r.registro.stream().anyMatch(e -> e.min == 120 && e.detalle.contains("con adelanto desde 01d01h48m")),
                 "el bloque de las 2 h usó el plan relanzado tras la avería");
+    }
+
+    /** Replanificación continua (visualizador): una avería NO detiene el reloj. Las unidades siguen su plan y el
+     *  optimizado, calculado en otro hilo sobre la copia proyectada, rige 2 min simulados después; el reloj va
+     *  más lento en ese tramo para darle tiempo al planificador. La única pausa es la del primer plan. */
+    @Test
+    void conReplanificacionContinuaUnaAveriaNoDetieneElReloj() {
+        Simulador.Config c = conBloques();
+        c.adelantoEnParalelo = true;
+        RelojQueMide reloj = new RelojQueMide();
+        c.reloj = reloj;
+        c.factorReloj = 1200;
+        c.horizonteMin = 200;
+        c.maxEvaluaciones = 0;
+        c.taMs = 300;
+        c.taBloqueMs = 600;
+        c.averias = List.of(new Averia(70, "TA01", 1));
+        Simulador.Resultado r = Simulador.simular(pedidos(), flota(), Planificador.tabu(8), c);
+        assertTrue(r.replanPorEvento >= 1, "la avería se atendió como excepción");
+        assertEquals(1, reloj.pausas.size(), "solo el primer plan detiene el reloj: " + reloj.pausas);
+        assertTrue(r.registro.stream().anyMatch(e -> e.min == 70 && e.detalle.contains("sin detener el reloj")),
+                "a los 70 min se optimiza sin detener el reloj");
+        assertTrue(r.registro.stream().anyMatch(e -> e.min == 72 && e.detalle.contains("con adelanto desde 01d01h10m")),
+                "el plan optimizado rige 2 min simulados después");
+        assertEquals(0, r.bloquesTardios, "el reloj más lento le dio tiempo al planificador");
+    }
+
+    /** Día a día: sin pedidos al empezar, el primer plan lo dispara un pedido urgente con el reloj ya andando;
+     *  tampoco ese plan detiene el reloj (antes era la única pausa de la operación). */
+    @Test
+    void enElDiaADiaElPrimerPlanTampocoDetieneElReloj() {
+        Simulador.Config c = conBloques();
+        c.adelantoEnParalelo = true;
+        RelojQueMide reloj = new RelojQueMide();
+        c.reloj = reloj;
+        c.factorReloj = 1200;
+        c.horizonteMin = 120;
+        c.maxEvaluaciones = 0;
+        c.taMs = 300;
+        c.taBloqueMs = 600;
+        List<Pedido> ps = List.of(new Pedido("U1", "U1", 40, 20, 5, 4, 0.5));   // plazo 4 h: urgente, a los 30 min (0.5 h)
+        Simulador.Resultado r = Simulador.simular(ps, flota(), Planificador.tabu(8), c);
+        assertTrue(r.replanificaciones >= 1, "se planificó el pedido urgente");
+        assertEquals(List.of(), reloj.pausas, "ninguna pausa");
+        assertTrue(r.registro.stream().anyMatch(e -> e.min == 30 && e.detalle.contains("sin detener el reloj")),
+                "el urgente se optimiza sin detener el reloj");
+    }
+
+    /** Margen de la replanificación continua: lo que necesita el planificador a ese ritmo, entre 0.1 min y 2 min. */
+    @Test
+    void elMargenDeLaReplanificacionContinuaSigueAlRitmo() {
+        assertEquals(0.1, Simulador.margenContinuoMin(2900, 1, 2, 60), 1e-9, "día a día (×1): 6 s, más que los 2.9 s que necesita");
+        assertEquals(2, Simulador.margenContinuoMin(2900, 120, 2, 60), 1e-9, "SIM_5D (×120): 2 min, con el reloj más lento");
+        assertEquals(2, Simulador.margenContinuoMin(2900, 600, 2, 60), 1e-9, "hasta el colapso (×600): 2 min");
+        assertEquals(29.0 / 60, Simulador.margenContinuoMin(2900, 10, 2, 60), 1e-9, "×10: 29 s simulados (2.9 s reales)");
+    }
+
+    /** Reloj ralentizado: el tramo simulado [10, 12] min a ×1200 (100 ms reales) pasa a durar 600 ms; el reloj
+     *  nunca retrocede ni se detiene, y después del tramo vuelve al ritmo normal con ese retraso acumulado. */
+    @Test
+    void elRelojRalentizadoNoSeDetieneNiSalta() throws InterruptedException {
+        Reloj r = Reloj.escalado(1200);
+        r.esperarHasta(0);
+        assertTrue(r.esperarHasta(10));
+        r.ralentizar(10, 12, 600);
+        assertTrue(r.ritmo() < 1200 && r.ritmo() > 0, "más lento dentro del tramo: " + r.ritmo());
+        double antes = r.ahora(10);
+        Thread.sleep(300);
+        double medio = r.ahora(10);
+        assertTrue(medio > antes && medio < 12, "avanza dentro del tramo, más despacio: " + medio);
+        long t0 = System.currentTimeMillis();
+        assertTrue(r.esperarHasta(12));
+        long esperado = 600 - 300;
+        assertTrue(System.currentTimeMillis() - t0 >= esperado - 120, "el tramo duró unos 600 ms reales");
+        assertEquals(1200, r.ritmo(), 1e-9, "después del tramo, el ritmo normal");
     }
 
     // ============================ Trayectorias por bloques ============================
