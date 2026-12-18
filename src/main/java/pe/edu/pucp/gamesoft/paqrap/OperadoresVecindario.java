@@ -241,12 +241,22 @@ final class OperadoresVecindario {
         if (entera != null && entera.deltaTarde == 0) return piezaPorUsoDeFlota(s, rutas, p, entera, cx);
         PosicionInsercion cualquiera = null;
         int nCualquiera = 0;
+        // Despachar primero la flota libre (SI-47, día a día): entre las piezas que llegan a tiempo gana la de
+        // menor costo por producto (una moto o bicicleta libre frente a un segundo viaje de auto), no la más grande
+        boolean porProducto = cx.conEstado && cx.penalidadRecargaProducto > 0;
+        PosicionInsercion aTiempo = null;
+        int nATiempo = 0;
         for (int n = p.cantidad - 1; n >= 1; n--) {
             PosicionInsercion pos = mejorInsercion(s, rutas, p.conCantidad(n));
             if (pos == null) continue;
-            if (pos.deltaTarde == 0) return conResto(pos, p, n, cx);
+            if (pos.deltaTarde == 0) {
+                if (!porProducto) return conResto(pos, p, n, cx);
+                if (aTiempo == null || pos.deltaCosto / n < aTiempo.deltaCosto / nATiempo) { aTiempo = pos; nATiempo = n; }
+                continue;
+            }
             if (cualquiera == null) { cualquiera = pos; nCualquiera = n; }
         }
+        if (aTiempo != null) return conResto(aTiempo, p, nATiempo, cx);
         if (entera != null) return Pieza.entera(entera);
         return cualquiera == null ? null : conResto(cualquiera, p, nCualquiera, cx);
     }

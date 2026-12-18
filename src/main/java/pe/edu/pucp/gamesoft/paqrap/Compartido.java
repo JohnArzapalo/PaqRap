@@ -54,6 +54,7 @@ class Compartido {
         int cambiosDeUnidad;     // entregas que cambian de unidad frente al plan vigente
         double faltaHolguraH;     // horas de margen que faltan (entregas a tiempo con margen < holgura)
         double esperaProductoH;   // productos × horas desde el instante de planificación hasta su entrega
+        int cargadoEnRecarga;     // productos cargados en paradas RECARGA (no en la salida desde un almacén)
         boolean factible = true;
         String motivo;
         double[] llegada;     // por parada: llegada (en ENTREGA, cuando se puede atender)
@@ -126,6 +127,12 @@ class Compartido {
         double km = 0;
         for (int i = 0; i < n; i++) {
             ParadaAlg p = r.paradas.get(i);
+            if (p.tipo == TipoParada.RECARGA && cargaSegmento(r, i + 1) == 0) {
+                // Recarga que no carga nada (SI-47): no se va al almacén. Antes, si el almacén quedaba de paso
+                // (mismos km Manhattan), el plan la dejaba y la unidad entraba llena a un almacén intermedio.
+                e.llegada[i] = reloj;
+                continue;
+            }
             if (i > 0 && mismaVisita(r.paradas.get(i - 1), p)) {
                 // Reparto por productos: partes consecutivas del mismo pedido son UNA
                 // visita al cliente, con la misma llegada y una sola hora de entrega
@@ -171,6 +178,7 @@ class Compartido {
                     if (a < 0) e.infactible("almacén fuera del contexto");
                     else e.usoAlmacen[a] += seg;
                     carga += seg;
+                    e.cargadoEnRecarga += seg;
                     double fin = cx.avanzar(reloj, HORAS_RECARGA, comida);
                     if (registro != null) registro.add(new Hito(Hito.Tipo.RECARGA, reloj, fin, qx, qy, qx, qy, p, seg));
                     reloj = fin;
@@ -229,6 +237,10 @@ class Compartido {
         e.costo += e.faltaHolguraH * cx.penalidadHolgura;
         // Uso de la flota: entregar antes es mejor (solo S)
         e.costo += e.esperaProductoH * cx.costoEsperaHora;
+        // Despachar primero la flota libre (SI-47, día a día): cada producto que se carga en una RECARGA
+        // (segundo viaje, o una unidad que no está en un almacén) paga esta penalidad; sale más barato que
+        // salga una moto o una bicicleta libre que encadenar viajes en los autos. Solo S.
+        e.costo += e.cargadoEnRecarga * cx.penalidadRecargaProducto;
         return e;
     }
 
@@ -263,6 +275,16 @@ class Compartido {
             if (q.tipo == TipoParada.ENTREGA && q.pedido.enAlmacen()) s += q.cantidad;
         }
         return s;
+    }
+
+    /** Paradas que la unidad recorre de verdad: sin las RECARGA que no cargan nada (SI-47), que evaluarRuta salta. */
+    static List<ParadaAlg> paradasEfectivas(RutaAlg r) {
+        List<ParadaAlg> ps = new java.util.ArrayList<>();
+        for (int i = 0; i < r.paradas.size(); i++) {
+            ParadaAlg p = r.paradas.get(i);
+            if (p.tipo != TipoParada.RECARGA || cargaSegmento(r, i + 1) > 0) ps.add(p);
+        }
+        return ps;
     }
 
     /** Recalcula distancia y costo de una ruta completa (recálculo directo). */

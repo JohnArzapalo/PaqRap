@@ -118,6 +118,7 @@ src/test/java/...                            pruebas JUnit 5
 config/parametros.properties                 parámetros del modelo
 datos/                                       ventas y bloqueos SINTÉTICOS (solo en el repositorio)
 juego_de_datos/                              datos del experimento (solo en el repositorio; no va en el entregable)
+datos_dia_a_dia/                             prueba del día a día del profesor: bloqueo, mantenimiento y generadores de rondas (solo en el repositorio)
 analisis/                                    análisis estadístico y de potencia (Python)
 docs/                                        documentación
 Resultados/                                  resultados oficiales del experimento (ver LEEME.md)

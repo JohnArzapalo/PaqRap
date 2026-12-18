@@ -91,6 +91,20 @@ class Simulador {
         double penalidadHolgura = Parametros.decimal("plan.penalidad_holgura", 200);
         /** Soles por producto y hora de espera hasta la entrega (uso de la flota; solo S). */
         double costoEsperaHora = Parametros.decimal("plan.costo_espera_hora", 3);
+        /** Soles por producto cargado en una RECARGA (SI-47): 0 salvo en el día a día, donde despacha
+         *  primero toda la flota libre (diaadia.penalidad_recarga_producto). */
+        double penalidadRecargaProducto = 0;
+        /**
+         * Intercambio de productos a bordo (SI-47; solo en el día a día): el producto P es uno solo, así que
+         * los productos que una unidad lleva para un pedido holgado pueden entregarse a un pedido urgente que no
+         * alcanza ninguna unidad libre. La unidad se redirige al urgente y el pedido holgado vuelve al almacén
+         * para otra unidad o un viaje posterior.
+         */
+        boolean intercambioABordo = false;
+        /** Un pedido es urgente para el intercambio si le quedan a lo sumo estos minutos hasta su hora límite. */
+        double intercambioUrgenteMin = Parametros.decimal("intercambio.urgente_min", 360);
+        /** Solo ceden productos los pedidos cuya hora límite es al menos estos minutos posterior a la del urgente. */
+        double intercambioHolguraMin = Parametros.decimal("intercambio.holgura_min", 480);
         boolean almacenesIntermedios = !"no".equalsIgnoreCase(Parametros.texto("almacenes.intermedios", "si"));
         boolean alimentacion = !"no".equalsIgnoreCase(Parametros.texto("turnos.alimentacion", "si"));
         /** Un pedido cuya hora límite EFECTIVA queda a menos de estos minutos de su
@@ -164,6 +178,8 @@ class Simulador {
         int viajesTotales, viajesMax;
         double viajesMedio;
         int averiasAplicadas, trasvases, bloqueosEncontrados, parcialesCreadas, entregasTarde;
+        /** Intercambios de productos a bordo hacia pedidos urgentes (SI-47). */
+        int intercambios;
         /** Pedidos originales inentregables por bloqueo (regla NO_EVALUABLE): excluidos del colapso. */
         int pedidosInentregablesBloqueo;
         /** Planificación por bloques: bloques iniciados, los que usaron el plan hecho con
@@ -1503,6 +1519,7 @@ class Simulador {
             if (un.estado == EstadoUnidad.OPERATIVA && !enMantenimiento(un, t)) operativas.add(un);
         }
         dividirUrgentes(t, operativas);
+        if (cfg.intercambioABordo) intercambiarABordo(t, operativas);
 
         // Contexto del ciclo
         Contexto cx = new Contexto();
@@ -1513,6 +1530,7 @@ class Simulador {
         cx.holguraH = cfg.holguraMin / 60.0;
         cx.penalidadHolgura = cfg.penalidadHolgura;
         cx.costoEsperaHora = cfg.costoEsperaHora;
+        cx.penalidadRecargaProducto = cfg.penalidadRecargaProducto;
         cx.alimentacion = cfg.alimentacion;
         cx.reparto = cfg.reparto;
         cx.velocidades.putAll(velocidades);   // cambios en caliente de ESTA simulación (P16)
@@ -1572,6 +1590,10 @@ class Simulador {
             // La reparación pudo repartir pedidos nuevos: ambos algoritmos
             // parten de esas mismas partes
             adoptarReparto(cx.planBase.todasLasEntregas(), t);
+            // Esas partes ya quedaron registradas: el contador avanza con ellas. Si no, un segundo preparar en el
+            // mismo instante (plan adelantado que no coincidió con el real) repetía sus ids y el reparto quedaba
+            // inconsistente (se detenía la corrida; visto en la prueba del profesor, SI-47).
+            partesCreadas = cx.partesCreadas;
             aPlanificar = cx.planBase.todasLasEntregas();
             aPlanificar.sort(Comparator.comparing(p -> p.id));
         }
@@ -1673,6 +1695,148 @@ class Simulador {
     /** Hora límite efectiva (absoluta, en horas) de una entrega: la urgencia real. */
     private double limiteEfectivoH(Pedido p) {
         return Contexto.limiteEfectivo(cfg.mapa, cfg.reglaDestino, p, 0);
+    }
+
+    /**
+     * Intercambio de productos a bordo (SI-47): el producto P es uno solo, así que lo que una unidad lleva para
+     * un pedido holgado puede entregarse a un pedido urgente. Para cada entrega urgente pendiente en almacén
+     * (le quedan a lo sumo intercambioUrgenteMin minutos), por orden de hora límite efectiva:
+     *  1. se cuentan las unidades vacías que llegarían a tiempo pasando por un almacén (no se les impone nada:
+     *     el planificador decide), y
+     *  2. si no alcanzan, las unidades que llevan productos de pedidos holgados (hora límite al menos
+     *     intercambioHolguraMin después) y llegarían a tiempo yendo directo le ceden esos productos: la parte
+     *     urgente pasa a bordo de la unidad (el plan la redirige) y la holgada vuelve al almacén.
+     * La llegada se estima por Manhattan con la holgura de seguridad (plan.holgura_min) de margen. Es
+     * determinista: la copia proyectada y el simulador real hacen los mismos intercambios.
+     */
+    private void intercambiarABordo(double t, List<Unidad> operativas) {
+        List<String> urgentes = new ArrayList<>();
+        for (Map.Entry<String, String> e : estado.entrySet()) {
+            if (!"P".equals(e.getValue()) || vencidas.contains(e.getKey())) continue;
+            Pedido p = entregas.get(e.getKey());
+            if (inentregables.contains(p.idOriginal)) continue;
+            if (limiteEfectivoH(p) * 60 - t <= cfg.intercambioUrgenteMin) urgentes.add(p.id);
+        }
+        if (urgentes.isEmpty()) return;
+        urgentes.sort(Comparator.<String>comparingDouble(id -> limiteEfectivoH(entregas.get(id))).thenComparing(id -> id));
+        // Una unidad que ya lleva productos urgentes (de un intercambio anterior o cargados para un urgente) no
+        // cede más: cada visita a un cliente toma 1 h y el segundo urgente llegaría tarde
+        Set<Unidad> reservadas = new java.util.HashSet<>();
+        for (Unidad un : operativas)
+            for (String id : un.aBordo)
+                if (limiteEfectivoH(entregas.get(id)) * 60 - t <= cfg.intercambioUrgenteMin) { reservadas.add(un); break; }
+        for (String idUrgente : urgentes) {
+            Pedido v = entregas.get(idUrgente);
+            double limiteMin = limiteEfectivoH(v) * 60 - cfg.holguraMin;
+            int falta = v.cantidad;
+            // 1. Unidades vacías que llegarían a tiempo cargando en un almacén
+            List<Unidad> libres = new ArrayList<>();
+            for (Unidad un : operativas) if (un.aBordo.isEmpty() && !reservadas.contains(un)) libres.add(un);
+            libres.sort(Comparator.<Unidad>comparingDouble(un -> llegadaPorAlmacen(un, v, t)).thenComparing(un -> un.u.codigo));
+            for (Unidad un : libres) {
+                if (falta <= 0 || llegadaPorAlmacen(un, v, t) > limiteMin) break;
+                reservadas.add(un);
+                falta -= un.u.tipo.capacidadMaxima;
+            }
+            if (falta <= 0) continue;
+            // 2. Unidades con productos de pedidos holgados que llegarían a tiempo yendo directo
+            double limiteDonante = limiteEfectivoH(v) * 60 + cfg.intercambioHolguraMin;
+            List<Unidad> donantes = new ArrayList<>();
+            for (Unidad un : operativas) {
+                if (reservadas.contains(un) || llegadaDirecta(un, v, t) > limiteMin) continue;
+                for (String id : un.aBordo)
+                    if (limiteEfectivoH(entregas.get(id)) * 60 >= limiteDonante) { donantes.add(un); break; }
+            }
+            donantes.sort(Comparator.<Unidad>comparingDouble(un -> llegadaDirecta(un, v, t)).thenComparing(un -> un.u.codigo));
+            for (Unidad un : donantes) {
+                if (falta <= 0) break;
+                List<String> cedibles = new ArrayList<>();
+                for (String id : un.aBordo) if (limiteEfectivoH(entregas.get(id)) * 60 >= limiteDonante) cedibles.add(id);
+                // primero los más holgados
+                cedibles.sort(Comparator.<String>comparingDouble(id -> -limiteEfectivoH(entregas.get(id))).thenComparing(id -> id));
+                for (String idDonante : cedibles) {
+                    if (falta <= 0) break;
+                    int q = Math.min(entregas.get(idDonante).cantidad, falta);
+                    intercambiar(un, idDonante, idUrgente, q, t);
+                    falta -= q;
+                }
+                reservadas.add(un);
+            }
+        }
+    }
+
+    /** Punto y minuto desde los que la unidad puede cambiar de rumbo: el nodo al que va llegando o donde está. */
+    private double[] partida(Unidad un, double t) {
+        Evt prox = un.eventos.peek();
+        if (prox != null && prox.tipo == Evt.T.NODO && prox.min > t) return new double[]{prox.x, prox.y, prox.min};
+        return new double[]{un.x, un.y, Math.max(t, un.ocupadoHasta)};
+    }
+
+    /** Minuto estimado (Manhattan) en que la unidad llega directo al destino de la entrega. */
+    private double llegadaDirecta(Unidad un, Pedido p, double t) {
+        double[] s = partida(un, t);
+        return s[2] + Compartido.distancia((int) s[0], (int) s[1], p.x, p.y) / velocidad(un.u.tipo) * 60;
+    }
+
+    /** Minuto estimado (Manhattan) en que una unidad vacía llega a la entrega pasando por el mejor almacén con stock. */
+    private double llegadaPorAlmacen(Unidad un, Pedido p, double t) {
+        double[] s = partida(un, t);
+        Almacen[] almacenes = {Compartido.ALMACEN_CENTRAL, Compartido.ALMACEN_NOROESTE, Compartido.ALMACEN_ESTE};
+        double mejor = Double.MAX_VALUE;
+        for (int i = 0; i < almacenes.length; i++) {
+            if (i > 0 && (!cfg.almacenesIntermedios || stock[i] < 1)) continue;
+            Almacen a = almacenes[i];
+            mejor = Math.min(mejor, Compartido.distancia((int) s[0], (int) s[1], a.x, a.y) + Compartido.distancia(a.x, a.y, p.x, p.y));
+        }
+        return s[2] + mejor / velocidad(un.u.tipo) * 60;
+    }
+
+    /** Cede q productos que la unidad lleva para la entrega idDonante a la entrega urgente idUrgente (SI-47). */
+    private void intercambiar(Unidad un, String idDonante, String idUrgente, int q, double t) {
+        Pedido d = entregas.get(idDonante), v = entregas.get(idUrgente);
+        String aBordoId = v.id;
+        if (q < v.cantidad) {   // la parte urgente que pasa a bordo; el resto sigue pendiente con su id
+            aBordoId = nuevaParte(v, q);
+            entregas.put(v.id, conCantidadAbsoluta(v, v.cantidad - q));
+        }
+        estado.put(aBordoId, "U:" + un.u.codigo);
+        un.aBordo.add(aBordoId);
+        String libreId = d.id;
+        if (q < d.cantidad) {   // la unidad sigue llevando el resto para el pedido holgado
+            libreId = nuevaParte(d, q);
+            entregas.put(d.id, conCantidadAbsoluta(d, d.cantidad - q));
+        } else {
+            un.aBordo.remove(d.id);
+            un.rutaVigente.removeIf(pa -> pa.tipo == TipoParada.ENTREGA && pa.pedido.id.equals(d.id));
+        }
+        estado.put(libreId, "P");
+        if (!proyeccion) {
+            if (origenDe.containsKey(d.id)) origenDe.put(aBordoId, origenDe.get(d.id));
+            if (cargadoEn.containsKey(d.id)) cargadoEn.put(aBordoId, cargadoEn.get(d.id));
+        }
+        escala(aBordoId, t, "CARGA", "intercambio a bordo (productos de " + d.idOriginal + ")", un, un.x, un.y);
+        escala(libreId, t, "DEVUELTO", "vuelve al almacén: sus productos van a " + v.idOriginal, un, un.x, un.y);
+        res.intercambios++;
+        registrar(new Evt(Evt.T.REPLANIFICACION, t, v.x, v.y, List.of(aBordoId), null, t, q), un.u.codigo,
+                "intercambio a bordo: " + un.u.codigo + " lleva a " + v.idOriginal + " (" + v.x + "," + v.y + ", plazo "
+                        + v.plazoMaximoHoras + " h) " + q + " productos que llevaba para " + d.idOriginal
+                        + "; " + d.idOriginal + " vuelve a planificarse");
+    }
+
+    /** Parte nueva (pendiente de estado) de una entrega con q de sus productos, registrada en su pedido original. */
+    private String nuevaParte(Pedido p, int q) {
+        String id = p.idOriginal + "+" + (++partesCreadas);
+        Pedido parte = new Pedido(id, p.idOriginal, p.x, p.y, q, p.plazoMaximoHoras, p.horaRegistro);
+        entregas.put(id, parte);
+        partesDe.computeIfAbsent(p.idOriginal, k -> new ArrayList<>()).add(id);
+        plazos.add(parte);
+        res.parcialesCreadas++;
+        return id;
+    }
+
+    /** La misma entrega (absoluta) con otra cantidad; no se modifica la original (la comparte la copia proyectada). */
+    private static Pedido conCantidadAbsoluta(Pedido p, int cantidad) {
+        return new Pedido(p.id, p.idOriginal, p.x, p.y, cantidad, p.plazoMaximoHoras, p.horaRegistro);
     }
 
     private void dividirUrgentes(double t, List<Unidad> operativas) {
@@ -1811,7 +1975,7 @@ class Simulador {
             for (Pedido p : enPlan.values()) if (p.idOriginal.equals(original)) despues += p.cantidad;
             if (antes != despues)
                 throw new IllegalStateException("Reparto inconsistente del pedido " + original + ": "
-                        + antes + " productos en almacén antes y " + despues + " en el plan");
+                        + antes + " productos en almacén antes y " + despues + " en el plan; partes " + detallePartes(ids) + "; en el plan " + detallePlan(enPlan, plan, original));
             for (String id : new ArrayList<>(ids)) {
                 if ("P".equals(estado.get(id)) && !enPlan.containsKey(id)) {   // se unió a otra parte
                     estado.put(id, "X");
@@ -1833,6 +1997,20 @@ class Simulador {
         }
     }
 
+
+    /** Diagnóstico del reparto inconsistente: id:cantidad:estado de cada parte del pedido. */
+    private String detallePartes(List<String> ids) {
+        StringBuilder b = new StringBuilder();
+        for (String id : ids) b.append(id).append(':').append(entregas.get(id).cantidad).append(':').append(estado.get(id)).append(' ');
+        return b.toString();
+    }
+
+    private static String detallePlan(Map<String, Pedido> enPlan, List<Pedido> plan, String original) {
+        StringBuilder b = new StringBuilder();
+        for (Pedido p : plan) if (p.idOriginal.equals(original))
+            b.append(p.id).append(':').append(p.cantidad).append(p.enAlmacen() ? "" : ":abordo-" + p.aBordoDe).append(' ');
+        return b.toString();
+    }
     private static boolean enRuta(List<ParadaAlg> ruta, String id) {
         for (ParadaAlg pa : ruta) if (pa.tipo == TipoParada.ENTREGA && pa.pedido.id.equals(id)) return true;
         return false;
@@ -1851,7 +2029,7 @@ class Simulador {
                 if (cfg.regresoSinTareas) comprometerRegreso(t, cx, un);
                 continue;
             }
-            un.rutaVigente = new ArrayList<>(r.paradas);
+            un.rutaVigente = Compartido.paradasEfectivas(r);   // sin recargas vacías (SI-47)
             for (ParadaAlg pa : r.paradas) if (pa.tipo == TipoParada.ENTREGA) asignacion.put(pa.pedido.id, un.u.codigo);
             List<Hito> hitos = new ArrayList<>();
             Compartido.evaluarRuta(r, hitos);
