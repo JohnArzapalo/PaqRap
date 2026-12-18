@@ -26,6 +26,7 @@ scripts/iniciar_servidor.sh        # Linux o macOS (Windows: scripts\iniciar_ser
 
 Después, abrir **http://localhost:8080/**, o la IP del servidor desde otro dispositivo. Cada escenario solo pide la fecha y la hora de inicio; la flota, el ritmo y el semáforo están en **Parámetros**, y las ventas, los bloqueos y el mantenimiento se cargan en **Carga de archivos** antes de iniciar (varios archivos a la vez; el mes sale del nombre). Flota por defecto: 28 autos, 52 motos y 64 bicicletas. El dispositivo que inicia una corrida es su **operador** (registra pedidos y averías, y la finaliza); los demás son **espectadores** (ven y filtran).
 
+- **Cómo presentar las tres operaciones** (qué cargar, fechas sugeridas y la prueba del día a día del profesor): [docs/guia_presentacion.md](docs/guia_presentacion.md)
 - Diagrama de la interacción entre Planificador y Visualizador, y contrato de la API: [docs/diseno/diagrama_integracion.md](docs/diseno/diagrama_integracion.md)
 - Diagramas A22 (consumo de datos por bloques) y A23 (varios navegadores): [docs/diseno/diagramas_PaqRap.pdf](docs/diseno/diagramas_PaqRap.pdf)
 - Despliegue en la máquina virtual del curso (y en AWS EC2, de respaldo): [docs/despliegue_aws.md](docs/despliegue_aws.md)
