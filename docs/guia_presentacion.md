@@ -17,7 +17,7 @@ La solución no trae datos. Las ventas, los bloqueos y el mantenimiento del prof
    - las ventas (`ventas.aaaamm.txt`) del mes de inicio y del siguiente, si los 5 días cruzan de mes;
    - sus bloqueos (`bloqueo.aamm.txt`);
    - el mantenimiento preventivo.
-2. Elegir la fecha y hora de inicio. Con el juego de datos vigente, los 5 días terminan sin colapso entre septiembre de 2026 y agosto de 2028; por ejemplo, el 20/12/2026.
+2. Elegir la fecha y hora de inicio. Con el juego de datos vigente, los 5 días terminan sin colapso entre septiembre de 2026 y agosto de 2028. Para la presentación se sugiere el **15/01/2027** (ventas y bloqueos de enero de 2027). Conviene no usar el mes en curso (diciembre de 2026): sus ventas también entrarían a la operación día a día.
 3. Los 5 días se muestran en 60 min reales. Qué mostrar:
    - el semáforo;
    - la flota en movimiento (la mayoría de las unidades sale);
@@ -27,13 +27,13 @@ La solución no trae datos. Las ventas, los bloqueos y el mantenimiento del prof
 
 ## 3. Simulación hasta el colapso (COLAPSO)
 
-1. Subir las ventas desde el mes de inicio en adelante. Los bloqueos del juego vigente llegan hasta diciembre de 2028.
-2. Iniciar el **01/06/2029**. Colapsa en unas 68 h simuladas, a ritmo ×600.
+1. Subir las ventas de diciembre de 2030 (`ventas.203012.txt`). Los bloqueos del juego vigente llegan hasta diciembre de 2028, así que esta corrida va sin bloqueos.
+2. Iniciar el **20/12/2030 00:00**. Colapsa a las 43.5 h simuladas (21/12 19:31, llegada tardía de c0429), en unos 17 min reales. Con los cambios de la v05, el 01/06/2029 llegó a 112 h sin colapso.
 3. Qué mostrar: el instante del colapso, el pedido y la unidad que lo causaron, y el reporte.
 
 ## 4. Operación día a día (prueba del profesor)
 
-No es una simulación: el reloj es el del servidor (×1) y la tabla de envíos empieza limpia, sin ventas cargadas.
+No es una simulación: el reloj es el del servidor (×1) y la tabla de envíos empieza limpia. **No debe haber ventas cargadas del mes en curso** (diciembre de 2026). Si se subieron, quitarlas en **Carga de archivos** antes de iniciar. Las de otros meses (para SIM_5D y COLAPSO) no afectan. Las tres operaciones pueden correr a la vez, pero los archivos y los parámetros solo se cambian sin corridas en marcha: conviene cargarlo todo antes de iniciar la primera.
 
 1. **Cargar el bloqueo:** en **Carga de archivos**, subir un archivo `bloqueo.2612.txt` con la línea `01d01h10m-31d23h40m:23,17,50,17`. Es el bloqueo de diciembre de 2026, ampliado a x = 50 como en la prueba. También se sube el mantenimiento. No se suben ventas.
 2. **Iniciar el día a día** con la fecha y hora actuales y compartir esa pantalla.
