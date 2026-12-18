@@ -94,6 +94,14 @@ final class CorridaWeb {
         cfg.bloqueMin = Parametros.decimal("bloque.min", 60);
         cfg.adelantoEnParalelo = true;
         cfg.regresoSinTareas = true;   // Las unidades sin tareas vuelven a un almacén con stock
+        if (esc == Simulador.Escenario.DIA_A_DIA) {
+            // Operación día a día (SI-47; prueba del profesor del 17-dic): cada pedido registrado replanifica al
+            // llegar (no espera al bloque siguiente), sale primero toda la flota libre y, si un pedido urgente no
+            // tiene unidad libre a tiempo, una unidad en ruta le entrega los productos que lleva para uno holgado.
+            cfg.urgenteMin = Parametros.decimal("diaadia.urgente_min", 2400);
+            cfg.penalidadRecargaProducto = Parametros.decimal("diaadia.penalidad_recarga_producto", 200);
+            cfg.intercambioABordo = !"no".equalsIgnoreCase(Parametros.texto("diaadia.intercambio_a_bordo", "si"));
+        }
         double adelantoRealMs = cfg.adelantoMin / factor * 60_000;
         if (cfg.bloqueMin > 0 && cfg.taMs >= adelantoRealMs)
             throw new IllegalArgumentException(String.format(java.util.Locale.US,
@@ -199,7 +207,14 @@ final class CorridaWeb {
         if (cantidad < 1) throw new IllegalArgumentException("La cantidad debe ser mayor que cero");
         if (plazoHoras < 1) throw new IllegalArgumentException("Plazo inválido");
         String id = (cliente == null || cliente.isBlank() ? "web" : cliente.trim()) + "-R" + (++pedidosRegistrados);
-        servicio.registrarPedido(new Pedido(id, id, x, y, cantidad, plazoHoras, 0));
+        // Más de 24 productos: en partes de hasta 24, como el archivo y la carga masiva (SI-47). Antes iba
+        // como una sola entrega, que no cabía en ninguna unidad, y el reparto encadenaba viajes de los autos.
+        int max = LectorPedidos.MAX_PAQUETES_POR_ENTREGA, partes = (cantidad + max - 1) / max, restante = cantidad;
+        for (int k = 1; k <= partes; k++) {
+            int q = Math.min(restante, max);
+            restante -= q;
+            servicio.registrarPedido(new Pedido(partes > 1 ? id + "-" + k : id, id, x, y, q, plazoHoras, 0));
+        }
         return id;
     }
 

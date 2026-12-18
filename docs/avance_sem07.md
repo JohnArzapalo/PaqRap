@@ -824,3 +824,17 @@ Verificación en vivo (servidor con los parámetros de la v04, 110 s en cada esc
 - Edge: no aparece el aviso de pausa y el reloj mostrado nunca queda quieto más de 0.2 s.
 
 Hay 140 pruebas (4 nuevas, en `TrayectoriasTest`), todas pasan.
+
+## Etapa 43: la prueba del día a día del profesor (SI-47)
+
+Prueba OpeDiaDia del 17-dic-2026, presentada en local porque la VM no estaba disponible: bloqueo de (23,17) a (50,17) todo diciembre; primera ronda de 16 pedidos de 90 productos con plazo de 36 h en la esquina noreste (x 62 a 69, y 47 y 49) y, unos minutos después, segunda ronda de 16 pedidos de 70 productos con plazo de 4 h en la esquina noroeste (x 1 a 8). El profesor esperaba que la primera ronda hiciera salir a todos los vehículos y que la segunda obligara a redirigirlos.
+
+| Lo que pasó | Causa | Corrección (solo en el día a día) |
+|---|---|---|
+| Salieron 24 autos y 2 bicicletas | El pedido manual iba como una entrega de 90, que no cabía en ninguna unidad, y el reparto tomaba siempre la pieza más grande a tiempo: un segundo viaje de auto | El pedido manual se divide en partes de hasta 24; cada producto cargado en una RECARGA paga S/ 200 en S y la pieza que gana es la de menor costo por producto. Salen las 144 unidades |
+| Los pedidos de 36 h esperaban hasta 1 h | Entraban al plan del bloque siguiente | Cada pedido registrado replanifica al llegar (`diaadia.urgente_min` = 2400) |
+| La segunda ronda no redirigió a nadie | Los productos a bordo quedaban atados al pedido para el que se cargaron | Intercambio de productos a bordo: una unidad en ruta entrega al urgente los productos que llevaba para un pedido de 36 h, se redirige, y ese pedido vuelve al almacén. En la bitácora: «intercambio a bordo: TA05 lleva a …» |
+| Unidades llenas iban a un almacén intermedio | Una RECARGA que no cargaba nada quedaba en el plan si el almacén estaba de paso | La RECARGA vacía no se recorre ni se muestra (en todos los escenarios) |
+| (en la prueba local de la etapa) la corrida se detenía con «Reparto inconsistente» | Dos `preparar` en el mismo instante repetían ids de partes | El contador de ids avanza al adoptar el reparto (en todos los escenarios) |
+
+Resultado con la prueba del profesor: `PruebaProfesorDiaADiaTest` (determinista) y el servidor web a ×20 con las mismas dos rondas: 144/144 unidades cargadas antes de la segunda ronda, unos 90 a 100 intercambios, ninguna recarga vacía en almacenes intermedios y sin colapso pasada la hora límite de los pedidos de 4 h. SIM_5D y COLAPSO no cambian. Hay 141 pruebas, todas pasan.

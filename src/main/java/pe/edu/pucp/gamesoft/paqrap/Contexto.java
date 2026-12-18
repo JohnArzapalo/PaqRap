@@ -156,6 +156,12 @@ final class Contexto {
      */
     double costoEsperaHora = Parametros.decimal("plan.costo_espera_hora", 3);
     /**
+     * Soles por producto cargado en una parada RECARGA (SI-47). Lo fija el simulador: en el día a día
+     * (diaadia.penalidad_recarga_producto) hace que salga toda la flota libre antes de encadenar viajes;
+     * en los demás escenarios es 0 (como hasta la etapa 42). Solo S.
+     */
+    double penalidadRecargaProducto = 0;
+    /**
      * Velocidades cambiadas en caliente en ESTA simulación (P16). Un tipo que
      * no aparece usa su velocidad configurada (TipoUnidad.velocidadPromedio). Antes el
      * cambio modificaba el enum y afectaba a todas las simulaciones del proceso.
